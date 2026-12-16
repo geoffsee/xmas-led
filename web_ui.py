@@ -27,7 +27,27 @@ HTTP_PORT = 8069
 PIXELS = 150
 REFRESH_HZ = 60
 
-MODES = ("solid", "candycane", "rainbow", "plasma", "comets", "embers", "sparkle", "mirror")
+MODES = (
+    "solid",
+    "candycane",
+    "candypulse",
+    "rainbow",
+    "plasma",
+    "comets",
+    "embers",
+    "fire",
+    "sparkle",
+    "twinkle",
+    "snow",
+    "chase",
+    "theater",
+    "meteor",
+    "wipe",
+    "icicle",
+    "breathe",
+    "alternate",
+    "mirror",
+)
 
 _state_lock = threading.Lock()
 _state = {
@@ -37,8 +57,8 @@ _state = {
     "mode": "candycane",
     "speed": 0.8,
     "ports": {
-        "1": {"universe": 0, "r": 180, "g": 40, "b": 28, "enabled": True},
-        "2": {"universe": 1, "r": 20, "g": 90, "b": 55, "enabled": True},
+        "1": {"universe": 0, "pixels": 150, "r": 180, "g": 40, "b": 28, "enabled": True},
+        "2": {"universe": 1, "pixels": 150, "r": 20, "g": 90, "b": 55, "enabled": True},
     },
     "streaming": True,
     "schedule_enabled": True,
@@ -64,6 +84,10 @@ _fx = {
     "t0": time.perf_counter(),
     "sparks": [],
     "embers": [],
+    "meteors": [],
+    "flakes": [],
+    # Extra black Art-Net frames for orphan universes (LeDMX holds last frame).
+    "hard_blackout_frames": 0,
     "comets": [
         {"pos": 0.0, "speed": 1.8, "hue": 0.0, "port": 0},
         {"pos": 80.0, "speed": -2.2, "hue": 0.55, "port": 0},
@@ -121,6 +145,16 @@ def rgb_bytes(pixels: list[tuple[int, int, int]], order: str) -> bytes:
 def hsv(h: float, s: float, v: float) -> tuple[int, int, int]:
     r, g, b = colorsys.hsv_to_rgb(h % 1.0, max(0.0, min(1.0, s)), max(0.0, min(1.0, v)))
     return int(r * 255), int(g * 255), int(b * 255)
+
+
+def port_pixel_count(port: dict, default: int) -> int:
+    """Per-port length, falling back to the shared default (1..170)."""
+    raw = port.get("pixels", default)
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        n = default
+    return max(1, min(170, n))
 
 
 def _smoothstep(t: float) -> float:
@@ -257,6 +291,260 @@ def render_effect(
         _fx["sparks"] = [sp for sp in alive if sp["life"] > 0][-80:]
         return out
 
+    if mode == "twinkle":
+        # Soft fade in/out on a sparse set of pixels (gentler than sparkle).
+        br, bg, bb = solid
+        out: list[tuple[int, int, int]] = []
+        for i in range(n):
+            seed = math.sin(i * 127.1 + port_idx * 19.7) * 43758.5453
+            dens = seed - math.floor(seed)
+            dim = 0.05
+            if dens > 0.58:
+                out.append((int(br * dim), int(bg * dim), int(bb * dim)))
+                continue
+            rate = 0.55 + dens * 1.8
+            phase = tt * rate * 2.0 + dens * 36.0 + i * 0.11
+            # raised lobe: soft peak, dark between
+            v = max(0.0, math.sin(phase)) ** 2.4
+            k = dim + (1.0 - dim) * v
+            out.append((int(br * k), int(bg * k), int(bb * k)))
+        return out
+
+    if mode == "chase":
+        # Single bright bead + soft tail wrapping the helix.
+        br, bg, bb = solid
+        pos = (tt * 32.0 + port_idx * (n * 0.41)) % n
+        out = [(max(0, br // 22), max(0, bg // 22), max(0, bb // 22))] * n
+        for k in range(22):
+            idx = int(pos - k) % n
+            fall = math.exp(-k * 0.26)
+            if k < 3:
+                tip = 1.0 if k == 0 else fall
+                out[idx] = (
+                    min(255, int(br * tip + (255 - br) * tip * 0.35)),
+                    min(255, int(bg * tip + (255 - bg) * tip * 0.25)),
+                    min(255, int(bb * tip)),
+                )
+            else:
+                out[idx] = (
+                    min(255, int(br * fall)),
+                    min(255, int(bg * fall)),
+                    min(255, int(bb * fall)),
+                )
+        return out
+
+    if mode == "candypulse":
+        # Candy-cane bands that breathe in width and brightness.
+        pulse = 0.5 + 0.5 * math.sin(tt * 1.15)
+        band = max(6.0, n / 10.0) * (0.72 + 0.55 * pulse)
+        edge = 2.25
+        period = band * 2.0
+        shift = tt * 5.5  # slower than candycane so the pulse reads
+        bright = 0.70 + 0.30 * math.sin(tt * 1.15 + 0.6)
+        red = (int(220 * bright), int(28 * bright), int(34 * bright))
+        white = (int(245 * bright), int(245 * bright), int(240 * bright))
+        out = []
+        for i in range(n):
+            x = (i - shift) % period
+            if x < band:
+                if band - x < edge:
+                    out.append(_lerp_rgb(red, white, _smoothstep(1.0 - (band - x) / edge)))
+                elif x < edge:
+                    out.append(_lerp_rgb(red, white, _smoothstep(1.0 - x / edge)))
+                else:
+                    out.append(red)
+            else:
+                y = x - band
+                if band - y < edge:
+                    out.append(_lerp_rgb(white, red, _smoothstep(1.0 - (band - y) / edge)))
+                elif y < edge:
+                    out.append(_lerp_rgb(white, red, _smoothstep(1.0 - y / edge)))
+                else:
+                    out.append(white)
+        return out
+
+    if mode == "theater":
+        # Classic rope-light: every 3rd lit, stepping along the strip.
+        br, bg, bb = solid
+        step = int(tt * 6.0) % 3
+        out = []
+        for i in range(n):
+            if i % 3 == step:
+                out.append((br, bg, bb))
+            else:
+                out.append((max(0, br // 18), max(0, bg // 18), max(0, bb // 18)))
+        return out
+
+    if mode == "breathe":
+        # Whole-strip brightness sine — calm porch mode.
+        br, bg, bb = solid
+        # gentle 0.15..1.0 envelope
+        env = 0.15 + 0.85 * (0.5 + 0.5 * math.sin(tt * 1.35 + port_idx * 0.4))
+        return [(int(br * env), int(bg * env), int(bb * env))] * n
+
+    if mode == "meteor":
+        # Short bright tails “falling” down the cane.
+        br, bg, bb = solid
+        if random.random() < 0.045 * s:
+            _fx["meteors"].append(
+                {
+                    "pos": float(random.uniform(-8, n * 0.2)),
+                    "speed": random.uniform(1.6, 3.2),
+                    "port": port_idx,
+                    "hue": random.random() * 0.08,  # near-white cool tips
+                }
+            )
+        buf = [(max(0, br // 28), max(0, bg // 28), max(0, bb // 28))] * n
+        alive = []
+        for m in _fx["meteors"]:
+            if m["port"] != port_idx:
+                alive.append(m)
+                continue
+            m["pos"] += m["speed"] * s * 0.85
+            if m["pos"] - 14 > n:
+                continue
+            head = m["pos"]
+            for k in range(12):
+                idx = int(head - k)
+                if idx < 0 or idx >= n:
+                    continue
+                fall = math.exp(-k * 0.32)
+                tip = hsv(0.55 + m["hue"], 0.15, fall)
+                pr, pg, pb = buf[idx]
+                # blend port tint into cool tip
+                buf[idx] = (
+                    min(255, pr + int(br * fall * 0.55 + tip[0] * 0.7)),
+                    min(255, pg + int(bg * fall * 0.55 + tip[1] * 0.7)),
+                    min(255, pb + int(bb * fall * 0.45 + tip[2] * 0.85)),
+                )
+            alive.append(m)
+        _fx["meteors"] = [m for m in alive if m["pos"] - 14 <= n][-40:]
+        return buf
+
+    if mode == "fire":
+        # Noisier cousin of embers — hotter flicker, upward heat scroll.
+        br, bg, bb = solid
+        out = []
+        for i in range(n):
+            # heat rises: higher index = cooler base, lower = hotter (flame bottom)
+            height = i / max(1, n - 1)
+            noise = (
+                math.sin(tt * 11.0 + i * 0.55 + port_idx)
+                + math.sin(tt * 17.0 - i * 0.31)
+                + math.sin((i * 0.2 - tt * 4.5) * 3.0)
+            ) / 3.0
+            heat = max(0.0, min(1.0, 0.45 + 0.55 * noise))
+            heat *= 1.0 - height * 0.55  # cooler toward tip
+            # orange-white core over port tint
+            r = br * (0.25 + 0.4 * heat) + 255 * heat * 0.85
+            g = bg * (0.2 + 0.25 * heat) + 140 * heat * heat
+            b = bb * (0.15 + 0.1 * heat) + 20 * heat
+            out.append((r, g, b))
+        return out
+
+    if mode == "wipe":
+        # Solid fill sweeping forward then reverse.
+        br, bg, bb = solid
+        # triangle 0..1..0 over a cycle
+        cycle = (tt * 0.35) % 2.0
+        if cycle < 1.0:
+            edge = cycle * n
+        else:
+            edge = (2.0 - cycle) * n
+        out = []
+        for i in range(n):
+            if i <= edge:
+                # soft leading edge
+                d = edge - i
+                k = 1.0 if d > 2 else _smoothstep(d / 2.0)
+                out.append((int(br * k), int(bg * k), int(bb * k)))
+            else:
+                out.append((0, 0, 0))
+        return out
+
+    if mode == "icicle":
+        # White tips bloom then drip down the strip.
+        br, bg, bb = solid
+        out = [(max(0, br // 20), max(0, bg // 20), max(0, bb // 20))] * n
+        # a few staggered drips
+        for d in range(5):
+            phase = tt * (0.55 + d * 0.08) + d * 1.7 + port_idx * 0.9
+            # 0..1 progress of one drip cycle
+            u = phase % 1.0
+            # bloom near top (low index), then travel down
+            if u < 0.18:
+                tip = int((u / 0.18) * 8)
+                for k in range(tip):
+                    v = 1.0 - k / max(1, tip)
+                    idx = k
+                    out[idx] = (
+                        min(255, int(220 * v + br * 0.15)),
+                        min(255, int(235 * v + bg * 0.15)),
+                        min(255, int(255 * v + bb * 0.1)),
+                    )
+            else:
+                travel = (u - 0.18) / 0.82
+                head = travel * (n + 10) - 4
+                for k in range(10):
+                    idx = int(head - k)
+                    if idx < 0 or idx >= n:
+                        continue
+                    fall = math.exp(-k * 0.35) * (1.0 - travel * 0.3)
+                    out[idx] = (
+                        min(255, int(200 * fall + br * 0.2)),
+                        min(255, int(220 * fall + bg * 0.2)),
+                        min(255, int(255 * fall)),
+                    )
+        return out
+
+    if mode == "alternate":
+        # P1 / P2 ping-pong — helps tell the two canes apart.
+        br, bg, bb = solid
+        on = (int(tt * 1.1) % 2) == port_idx
+        if on:
+            env = 0.85 + 0.15 * math.sin(tt * 6.0)
+            return [(int(br * env), int(bg * env), int(bb * env))] * n
+        return [(max(0, br // 25), max(0, bg // 25), max(0, bb // 25))] * n
+
+    if mode == "snow":
+        # Sparse white flakes drifting slowly down the strip.
+        br, bg, bb = solid
+        if random.random() < 0.08 * s:
+            _fx["flakes"].append(
+                {
+                    "pos": random.uniform(-2, 6),
+                    "speed": random.uniform(0.25, 0.7),
+                    "port": port_idx,
+                    "bright": random.uniform(0.55, 1.0),
+                }
+            )
+        base = (max(0, br // 16), max(0, bg // 16), max(0, bb // 16))
+        buf = [base] * n
+        alive = []
+        for fl in _fx["flakes"]:
+            if fl["port"] != port_idx:
+                alive.append(fl)
+                continue
+            fl["pos"] += fl["speed"] * s * 0.7
+            if fl["pos"] > n + 2:
+                continue
+            idx = int(fl["pos"])
+            if 0 <= idx < n:
+                v = fl["bright"]
+                # soft 3px flake
+                for k, w in ((-1, 0.35), (0, 1.0), (1, 0.35)):
+                    j = idx + k
+                    if 0 <= j < n:
+                        pr, pg, pb = buf[j]
+                        buf[j] = (
+                            min(255, pr + int(235 * v * w)),
+                            min(255, pg + int(240 * v * w)),
+                            min(255, pb + int(255 * v * w)),
+                        )
+            alive.append(fl)
+        _fx["flakes"] = [fl for fl in alive if fl["pos"] <= n + 2][-60:]
+        return buf
+
     if mode == "mirror":
         # standing wave, mirrored ends — uses solid hue
         h, s_, _ = colorsys.rgb_to_hsv(solid[0] / 255, solid[1] / 255, solid[2] / 255)
@@ -322,7 +610,7 @@ def artnet_loop() -> None:
 
             with _state_lock:
                 ip = _state["target_ip"]
-                pixels = _state["pixels"]
+                default_pixels = _state["pixels"]
                 order = _state["color_order"]
                 mode = _state["mode"]
                 speed = _state["speed"]
@@ -333,15 +621,27 @@ def artnet_loop() -> None:
 
             try:
                 t = time.perf_counter() - _fx["t0"]
+                active_unis: set[int] = set()
                 for idx, key in enumerate(("1", "2")):
                     p = ports[key]
+                    pixels = port_pixel_count(p, default_pixels)
+                    uni = int(p["universe"])
+                    active_unis.add(uni)
                     if not want_output or not p.get("enabled", True):
                         frame = [(0, 0, 0)] * pixels
                     else:
                         solid = (int(p["r"]), int(p["g"]), int(p["b"]))
                         frame = render_effect(mode, pixels, t, speed, idx, solid)
-                    packet = build_artdmx(int(p["universe"]), rgb_bytes(frame, order))
+                    packet = build_artdmx(uni, rgb_bytes(frame, order))
                     sock.sendto(packet, (ip, ARTNET_PORT))
+                # Clear orphan universes so LeDMX does not keep a prior probe/sweep frame.
+                if _fx["hard_blackout_frames"] > 0:
+                    blank = rgb_bytes([(0, 0, 0)] * 150, order)
+                    for uni in range(4):
+                        if uni in active_unis:
+                            continue
+                        sock.sendto(build_artdmx(uni, blank), (ip, ARTNET_PORT))
+                    _fx["hard_blackout_frames"] -= 1
                 with _state_lock:
                     _state["last_send_ok"] = True
                     _state["last_error"] = ""
@@ -378,8 +678,13 @@ def load_config(path: Path) -> None:
             _state["speed"] = float(cfg["speed"])
         ports = cfg.get("ports") or {}
         for key in ("1", "2"):
-            if key in ports and isinstance(ports[key], dict) and "universe" in ports[key]:
-                _state["ports"][key]["universe"] = int(ports[key]["universe"])
+            if key not in ports or not isinstance(ports[key], dict):
+                continue
+            pc = ports[key]
+            if "universe" in pc:
+                _state["ports"][key]["universe"] = int(pc["universe"])
+            if "pixels" in pc:
+                _state["ports"][key]["pixels"] = max(1, min(170, int(pc["pixels"])))
     loc = cfg.get("location") or {}
     sched = cfg.get("schedule") or {}
     if "latitude" in loc:
@@ -739,7 +1044,7 @@ HTML = r"""<!DOCTYPE html>
   <div class="wrap">
     <header class="hero">
       <h1 class="brand"><span>xmas-led</span></h1>
-      <p class="lede">Two strips. Three hundred pixels. Web control and solar dusk→dawn in one place.</p>
+      <p class="lede">Two strips. Web control and solar dusk→dawn in one place.</p>
     </header>
 
     <div class="status">
@@ -754,11 +1059,22 @@ HTML = r"""<!DOCTYPE html>
       <div class="mode-rail" id="modeRail">
         <button type="button" data-mode="solid">Solid</button>
         <button type="button" data-mode="candycane">Candy cane</button>
+        <button type="button" data-mode="candypulse">Candy pulse</button>
         <button type="button" data-mode="rainbow">Rainbow</button>
         <button type="button" data-mode="plasma">Plasma</button>
         <button type="button" data-mode="comets">Comets</button>
         <button type="button" data-mode="embers">Embers</button>
+        <button type="button" data-mode="fire">Fire</button>
         <button type="button" data-mode="sparkle">Sparkle</button>
+        <button type="button" data-mode="twinkle">Twinkle</button>
+        <button type="button" data-mode="snow">Snow</button>
+        <button type="button" data-mode="chase">Chase</button>
+        <button type="button" data-mode="theater">Theater</button>
+        <button type="button" data-mode="meteor">Meteor</button>
+        <button type="button" data-mode="wipe">Wipe</button>
+        <button type="button" data-mode="icicle">Icicle</button>
+        <button type="button" data-mode="breathe">Breathe</button>
+        <button type="button" data-mode="alternate">Alternate</button>
         <button type="button" data-mode="mirror">Mirror</button>
       </div>
     </section>
@@ -779,6 +1095,10 @@ HTML = r"""<!DOCTYPE html>
             <label for="uni1">Universe</label>
             <input type="number" id="uni1" min="0" max="32767" value="0" />
           </div>
+          <div class="field">
+            <label for="px1">Pixels</label>
+            <input type="number" id="px1" min="1" max="170" value="150" />
+          </div>
         </div>
       </div>
 
@@ -796,6 +1116,10 @@ HTML = r"""<!DOCTYPE html>
           <div class="field">
             <label for="uni2">Universe</label>
             <input type="number" id="uni2" min="0" max="32767" value="1" />
+          </div>
+          <div class="field">
+            <label for="px2">Pixels</label>
+            <input type="number" id="px2" min="1" max="170" value="150" />
           </div>
         </div>
       </div>
@@ -826,10 +1150,6 @@ HTML = r"""<!DOCTYPE html>
         <div class="field">
           <label for="speed">Speed <span id="speedVal">0.8</span></label>
           <input type="range" id="speed" min="0.2" max="2.5" step="0.1" value="0.8" />
-        </div>
-        <div class="field">
-          <label for="pixels">Pixels / port</label>
-          <input type="number" id="pixels" min="1" max="170" value="150" />
         </div>
         <div class="field">
           <label for="ip">Controller IP</label>
@@ -871,7 +1191,6 @@ function setScheduleButtons() {
 async function pushState(extra = {}) {
   const body = {
     target_ip: $("ip").value.trim(),
-    pixels: Number($("pixels").value),
     color_order: $("order").value,
     mode: currentMode,
     speed: Number($("speed").value),
@@ -879,8 +1198,18 @@ async function pushState(extra = {}) {
     schedule_enabled: scheduleEnabled,
     force_on: forceOn,
     ports: {
-      "1": { ...hexToRgb($("color1").value), universe: Number($("uni1").value), enabled: true },
-      "2": { ...hexToRgb($("color2").value), universe: Number($("uni2").value), enabled: true },
+      "1": {
+        ...hexToRgb($("color1").value),
+        universe: Number($("uni1").value),
+        pixels: Number($("px1").value),
+        enabled: true,
+      },
+      "2": {
+        ...hexToRgb($("color2").value),
+        universe: Number($("uni2").value),
+        pixels: Number($("px2").value),
+        enabled: true,
+      },
     },
     ...extra,
   };
@@ -896,7 +1225,6 @@ async function pullState() {
   const res = await fetch("/api/state");
   const s = await res.json();
   $("ip").value = s.target_ip;
-  $("pixels").value = s.pixels;
   $("order").value = s.color_order;
   $("speed").value = s.speed ?? 1;
   $("speedVal").textContent = Number(s.speed ?? 1).toFixed(1);
@@ -904,14 +1232,18 @@ async function pullState() {
   scheduleEnabled = !!s.schedule_enabled;
   forceOn = !!s.force_on;
   setScheduleButtons();
+  const pxParts = [];
   for (const [id, p] of Object.entries(s.ports)) {
     const hex = rgbToHex(p.r, p.g, p.b);
     $(`color${id}`).value = hex;
     $(`uni${id}`).value = p.universe;
     $(`uniLabel${id}`).textContent = p.universe;
+    const px = p.pixels ?? s.pixels ?? 150;
+    $(`px${id}`).value = px;
+    pxParts.push(`P${id} ${px}px`);
     paintBeam(`beam${id}`, hex);
   }
-  $("targetMeta").textContent = `${s.target_ip}:6454 · ${s.pixels}px · ${s.color_order}`;
+  $("targetMeta").textContent = `${s.target_ip}:6454 · ${pxParts.join(" · ")} · ${s.color_order}`;
   const gated = s.schedule_enabled && !s.force_on && !s.schedule_active;
   if (!s.streaming) {
     $("statusText").textContent = "paused";
@@ -943,7 +1275,7 @@ function bind() {
     });
   });
 
-  ["color1", "color2", "uni1", "uni2", "order", "pixels", "ip", "speed"].forEach((id) => {
+  ["color1", "color2", "uni1", "uni2", "px1", "px2", "order", "ip", "speed"].forEach((id) => {
     $(id).addEventListener("input", async () => {
       if (id === "speed") $("speedVal").textContent = Number($("speed").value).toFixed(1);
       paintBeam("beam1", $("color1").value);
@@ -960,7 +1292,8 @@ function bind() {
     $("color2").value = "#000000";
     paintBeam("beam1", "#000000");
     paintBeam("beam2", "#000000");
-    await pushState({ mode: "solid" });
+    // hard_blackout also clears orphan Art-Net universes the LeDMX may still be holding
+    await pushState({ mode: "solid", hard_blackout: true });
   };
   $("btnWhite").onclick = async () => {
     setModeUI("solid");
@@ -1067,12 +1400,15 @@ class Handler(BaseHTTPRequestHandler):
                 _state["schedule_enabled"] = bool(body["schedule_enabled"])
             if "force_on" in body:
                 _state["force_on"] = bool(body["force_on"])
+            if body.get("hard_blackout"):
+                # ~1s of black on unused universes 0–3 (LeDMX holds last frame otherwise)
+                _fx["hard_blackout_frames"] = max(_fx["hard_blackout_frames"], REFRESH_HZ)
             if "ports" in body and isinstance(body["ports"], dict):
                 for key, val in body["ports"].items():
                     if key not in _state["ports"] or not isinstance(val, dict):
                         continue
                     port = _state["ports"][key]
-                    for field in ("universe", "r", "g", "b"):
+                    for field in ("universe", "r", "g", "b", "pixels"):
                         if field in val:
                             port[field] = int(val[field])
                     if "enabled" in val:
@@ -1080,6 +1416,8 @@ class Handler(BaseHTTPRequestHandler):
                     port["r"] = max(0, min(255, port["r"]))
                     port["g"] = max(0, min(255, port["g"]))
                     port["b"] = max(0, min(255, port["b"]))
+                    if "pixels" in port:
+                        port["pixels"] = max(1, min(170, int(port["pixels"])))
             snapshot = dict(_state)
         self._json(200, snapshot)
 
@@ -1104,9 +1442,13 @@ def main() -> None:
         tip = _state["target_ip"]
         mode = _state["mode"]
         order = _state["color_order"]
-        px = _state["pixels"]
+        default_px = _state["pixels"]
+        ports_snap = {k: dict(v) for k, v in _state["ports"].items()}
+    px_desc = " · ".join(
+        f"P{k}={port_pixel_count(p, default_px)}" for k, p in ports_snap.items()
+    )
     print(f"xmas-led UI  http://{args.host}:{args.port}")
-    print(f"Art-Net   -> {tip}:{ARTNET_PORT}  ({px} px/port, order={order}, mode={mode})")
+    print(f"Art-Net   -> {tip}:{ARTNET_PORT}  ({px_desc}, order={order}, mode={mode})")
     print(
         f"Solar     lat={_schedule['latitude']} lon={_schedule['longitude']} "
         f"tz={_schedule['timezone']}  on@sunset{_schedule['on_offset_minutes']:+g}m "
@@ -1120,14 +1462,15 @@ def main() -> None:
         with _state_lock:
             tip = _state["target_ip"]
             order = _state["color_order"]
-            px = _state["pixels"]
+            default_px = _state["pixels"]
             ports = {k: dict(v) for k, v in _state["ports"].items()}
         time.sleep(0.15)
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            blank = rgb_bytes([(0, 0, 0)] * px, order)
             for p in ports.values():
+                n = port_pixel_count(p, default_px)
+                blank = rgb_bytes([(0, 0, 0)] * n, order)
                 sock.sendto(build_artdmx(int(p["universe"]), blank), (tip, ARTNET_PORT))
             sock.close()
         except OSError:

@@ -8,17 +8,19 @@
   "refresh_hz": 60,
   "ports": {
     "1": {
-      "universe": 0
+      "universe": 0,
+      "pixels": 150
     },
     "2": {
-      "universe": 1
+      "universe": 1,
+      "pixels": 150
     }
   },
   "location": {
     "latitude": 40.7128,
     "longitude": -74.006,
     "timezone": "America/New_York",
-    "comment": "EDIT to your site — default is NYC. Used for sunrise/sunset."
+    "comment": "EDIT to your site \u2014 default is NYC. Used for sunrise/sunset."
   },
   "schedule": {
     "on_offset_minutes": -20,
