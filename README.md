@@ -1,4 +1,5 @@
 # xmas-led
+<img width="985" height="1004" alt="image" src="https://github.com/user-attachments/assets/90ea0ce7-bded-4c11-b0b8-7eb1135505a8" />
 
 Drive addressable LED strips over **Art-Net** (e.g. DMXking LeDMX4 PRO) with a local web UI and an optional Raspberry Pi dusk→dawn schedule.
 
