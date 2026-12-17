@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 
@@ -21,10 +22,22 @@ class Catalog:
             raise ValueError("recording id is empty")
         return self.root / f"{safe}.json"
 
-    def save(self, recording_id: str, document: dict[str, Any]) -> Path:
+    def save(self, recording_id: str, document: dict[str, Any], *, replace: bool = True) -> Path:
         self.root.mkdir(parents=True, exist_ok=True)
         target = self.path_for(recording_id)
-        target.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+        data = json.dumps(document, indent=2, allow_nan=False) + "\n"
+        stream = NamedTemporaryFile("w", dir=self.root, delete=False, encoding="utf-8")
+        temp = Path(stream.name)
+        try:
+            with stream:
+                stream.write(data)
+            if replace:
+                temp.replace(target)
+            else:
+                # Only one concurrent first save may claim this catalog entry.
+                target.hardlink_to(temp)
+        finally:
+            temp.unlink(missing_ok=True)
         return target
 
     def load(self, recording_id: str) -> dict[str, Any] | None:

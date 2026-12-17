@@ -25,6 +25,7 @@ from arrangement import (
 from effects import MODE_CATEGORY, MODE_GROUPS, MODE_META, MODES, fresh_fx, render_effect
 from music.auto import adopt_station_track
 from music.catalog import Catalog
+from music.choreography import author
 from music.clock import fresh_clock, resolve_playhead
 from music.director import tick_supervisor
 from music.follow import FOLLOWER
@@ -2423,6 +2424,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if path == "/api/choreography":
+            if self.headers.get_content_type() != "application/json":
+                self._json(415, {"error": "JSON required"})
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 65536:
+                    raise ValueError("Request must be 1 to 65536 bytes")
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    raise ValueError("Expected an object")
+                result = author(body.get("action"), body, _MIDI_LIBRARY, _SHOW_CATALOG)
+            except (ValueError, TypeError, OverflowError) as exc:
+                self._json(400, {"error": str(exc)})
+                return
+            except OSError:
+                self._json(500, {"error": "Could not access MIDI or show catalog"})
+                return
+            self._json(200, result)
+            return
         if path != "/api/state":
             self._json(404, {"error": "not found"})
             return

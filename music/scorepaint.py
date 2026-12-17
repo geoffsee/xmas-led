@@ -44,10 +44,19 @@ def paint_notes(
     while index >= 0 and playhead - float(notes[index]["t"]) <= window:
         note = notes[index]
         index -= 1
+        if note.get("port") not in (None, port_idx + 1):
+            continue
         start = float(note["t"])
         age = playhead - start
         duration = float(note.get("d") or 0.0)
         if age < 0 or age >= duration:
+            continue
+        if note.get("kind") == "sweep":
+            progress = age / duration
+            direction = note.get("direction")
+            reverse = direction == "fall" or (direction == "cross" and port_idx == 1)
+            center = 1.0 - progress if reverse else progress
+            _band(frame, (0.95 - 0.45 * progress), (255, 183, 66), center, 0.14)
             continue
         env = (1.0 - age / duration) ** 1.35
         gain = env * (0.4 + 0.6 * float(note.get("v") or 0.0))

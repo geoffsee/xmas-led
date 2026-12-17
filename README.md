@@ -67,7 +67,23 @@ args = ["mcp_server.py"]
 XMAS_LED_URL = "http://127.0.0.1:8069"
 ```
 
-Tools: `get_show_state`, `list_effects`, `set_effect`, `set_port`, `set_stage`, `control_show`, `place_clip`, `remove_clip`, `get_music_state`, `validate_arrangement`, `activate_music_show`, `set_music_mode`, `set_sync_offset`. Setting a mode pauses the arrangement. Changing a port or speed alone leaves it playing.
+Tools: `get_show_state`, `list_effects`, `set_effect`, `set_port`, `set_stage`, `control_show`, `place_clip`, `remove_clip`, `get_music_state`, `validate_arrangement`, `activate_music_show`, `set_music_mode`, `set_sync_offset`, `inspect_midi`, `save_choreography`. Setting a mode pauses the arrangement. Changing a port or speed alone leaves it playing.
+
+## Author a radio show through MCP
+
+The controller reads MIDI files from `midi/` or `XMAS_LED_MIDI` and keeps compiled shows in `shows/` next to `web_ui.py`. Point the stdio server `mcp_server.py` at the controller with `--url` or `XMAS_LED_URL`. Both tools operate on the controller's files. The controller's HTTP API allows writes, so keep it on a trusted network.
+
+1. Read `get_music_state` for the broadcast artist and title. Call `inspect_midi` with those exact fields and, if known, the recording's `duration` in seconds. Check the matched filename, estimated sections, beat times, instrument counts and any saved cues. A MIDI arrangement can differ from the recording.
+2. Pick effects with `list_effects`. Write cues like [the Jackson 5 example](examples/jackson-5.json). Start at beat 0, use increasing zero-based beat indices and leave at least a second per cue. Each cue lasts until the next cue or the end. Left and right correspond to ports 1 and 2. Optional colors are six-digit hex values for effects that use a tint.
+3. Use `split` to put melody on the left and rhythm on the right, `swap` to reverse them, `answer` to alternate every four beats, `together` for both, or `quiet` for the background alone. Add a gold `sweep` for movement every four beats from the cue.
+4. Set `at` on any cue to place that beat at a specific recording second. Notes between neighboring cues stretch to fit. Cues without `at` keep their original grid times. Use the same duration when inspecting and saving.
+5. Send the example's fields plus `preview: true` to `save_choreography` for a dry run. Review the timings, then repeat with `preview: false` to save. Revisions require `replace: true`. Neither action interrupts playback.
+
+In automatic station mode the next matching artist and title load the saved show before the generic MIDI or template fallback. Case, spacing and punctuation are ignored. Different edits by the same artist with identical titles share a show. The controller can replay the saved notes without MCP or the original MIDI file.
+
+This branch includes the compiled Jackson 5 show in `shows/`. Use `preview: true` when trying the example without replacing it.
+
+The [offline rehearsal](examples/jackson-5-preview.html) contains the rendered lights for the sample show at 20 frames per second. Load your own recording in the browser to check timing. The example uses the 142-second stream duration and estimated MIDI timing.
 
 ## Development checks
 

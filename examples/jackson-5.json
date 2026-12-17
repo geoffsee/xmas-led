@@ -1,0 +1,30 @@
+{
+  "artist": "Jackson 5",
+  "title": "Santa Claus Is Coming To Town",
+  "duration": 142,
+  "cues": [
+    {"beat": 0, "label": "Curtain of snow", "left": "snowlock", "right": "snowlock", "parts": "quiet", "speed": 0.55},
+    {"beat": 8, "label": "First call", "left": "climbring", "right": "solid", "colors": ["e83729", "03180e"], "parts": "split", "sweep": "rise"},
+    {"beat": 24, "label": "Answer", "left": "solid", "right": "fallingring", "colors": ["210606", "0cc58e"], "parts": "swap", "sweep": "fall"},
+    {"beat": 40, "label": "Peppermint turn", "left": "counterrotate", "right": "counterrotate", "parts": "together", "speed": 1.45},
+    {"beat": 48, "label": "Trade phrases", "left": "braid", "right": "braid", "parts": "answer", "speed": 1.2},
+    {"beat": 56, "label": "Bass walk", "left": "marching", "right": "marching", "parts": "split", "sweep": "cross"},
+    {"beat": 72, "label": "Midnight", "left": "aurora", "right": "starfield", "parts": "answer", "speed": 0.5},
+    {"beat": 88, "label": "Silver bells", "left": "iciclelock", "right": "iciclelock", "parts": "swap", "sweep": "fall"},
+    {"beat": 104, "label": "Wind up", "left": "sharedclimb", "right": "sharedclimb", "parts": "split", "colors": ["c5192d", "e19d18"], "speed": 1.6},
+    {"beat": 112, "label": "Ribbons", "left": "doubleribbon", "right": "mirrorwind", "parts": "answer", "speed": 1.25},
+    {"beat": 128, "label": "Lift", "left": "unfurl", "right": "unfurl", "parts": "together", "sweep": "rise"},
+    {"beat": 136, "label": "Candy chorus", "left": "peppermint", "right": "peppermint", "parts": "together", "sweep": "cross", "speed": 1.55},
+    {"beat": 144, "label": "Drop to embers", "left": "embers", "right": "candle", "parts": "split", "speed": 0.6},
+    {"beat": 152, "label": "Return", "left": "counterrotate", "right": "counterrotate", "parts": "together", "sweep": "rise", "speed": 1.65},
+    {"beat": 168, "label": "Footwork", "left": "seesaw", "right": "seesaw", "parts": "answer", "speed": 1.55},
+    {"beat": 176, "label": "Snow break", "left": "snowlock", "right": "snowlock", "parts": "swap", "speed": 0.65},
+    {"beat": 192, "label": "Ready", "left": "climbbloom", "right": "climbbloom", "parts": "split", "sweep": "rise"},
+    {"beat": 200, "label": "Big return", "left": "peppermint", "right": "peppermint", "parts": "together", "speed": 1.75, "sweep": "cross"},
+    {"beat": 216, "label": "Gold chase", "left": "cometpair", "right": "cometpair", "parts": "answer", "colors": ["ef9212", "ffc348"], "speed": 1.5},
+    {"beat": 232, "label": "Double spin", "left": "mirrorwind", "right": "mirrorwind", "parts": "swap", "speed": 1.7, "sweep": "fall"},
+    {"beat": 248, "label": "Last climb", "left": "spinup", "right": "spinup", "parts": "together", "sweep": "rise"},
+    {"beat": 256, "label": "Finale", "left": "counterrotate", "right": "counterrotate", "parts": "together", "sweep": "cross", "speed": 1.95},
+    {"beat": 268, "label": "Gold tips", "left": "tiplantern", "right": "tiplantern", "parts": "together", "colors": ["ffc75c", "ffc75c"], "speed": 0.55}
+  ]
+}

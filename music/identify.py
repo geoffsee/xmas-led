@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from music.catalog import Catalog
+from music.choreography import show_id
 
 SLEW_LIMIT = 0.35
 
@@ -42,6 +43,11 @@ def note_now_playing(
     music["prepared_id"] = ""
     if catalog is None:
         return
+    # Avoid reading all the saved note data on each two-second station poll.
+    key = show_id(music["artist"], music["title"])
+    if catalog.path_for(key).is_file():
+        music["prepared_id"] = key
+        return
     document = match_show(catalog, music["artist"], music["title"])
     if document:
         music["prepared_id"] = str(document.get("recording_id") or "")
@@ -53,6 +59,8 @@ def match_show(catalog: Catalog, artist: str, title: str) -> dict[str, Any] | No
     if not wanted:
         return None
     for recording_id in catalog.list_ids():
+        if recording_id.startswith("cue-"):
+            continue
         document = catalog.load(recording_id)
         if not document:
             continue

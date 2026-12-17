@@ -18,6 +18,7 @@ from typing import Any
 
 from arrangement import normalize_clips
 from effects import MODE_CATEGORY, MODE_LABELS, MODES
+from music.choreography import PARTS, SWEEPS
 from music.compile import validate_program
 from music.show import MusicError, prepare_activation
 from music.suitability import suitability
@@ -38,6 +39,8 @@ TOOL_NAMES = (
     "activate_music_show",
     "set_music_mode",
     "set_sync_offset",
+    "inspect_midi",
+    "save_choreography",
 )
 
 
@@ -56,8 +59,13 @@ class ShowClient:
     def post_state(self, body: dict[str, Any]) -> dict[str, Any]:
         return self._request("POST", body)
 
-    def _request(self, method: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-        url = self.base_url + "/api/state"
+    def author(self, action: str, args: dict[str, Any]) -> dict[str, Any]:
+        return self._request("POST", {**args, "action": action}, "/api/choreography")
+
+    def _request(
+        self, method: str, body: dict[str, Any] | None = None, path: str = "/api/state"
+    ) -> dict[str, Any]:
+        url = self.base_url + path
         data = None if body is None else json.dumps(body).encode("utf-8")
         headers = {"Content-Type": "application/json"} if data is not None else {}
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
@@ -65,7 +73,8 @@ class ShowClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as res:
                 payload = json.loads(res.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
+            with exc:
+                detail = exc.read().decode("utf-8", errors="replace")
             raise ShowError(f"show server returned {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
             raise ShowError(f"cannot reach the show at {self.base_url}: {exc.reason}") from exc
@@ -400,6 +409,55 @@ def _effect_enum() -> list[str]:
 
 def tool_definitions() -> list[dict[str, Any]]:
     effects = _effect_enum()
+    song = {
+        "artist": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "duration": {
+            "type": "number",
+            "minimum": 45,
+            "maximum": 600,
+            "description": "Recording length in seconds. Defaults to MIDI length.",
+        },
+    }
+    lane = {"type": "string", "enum": sorted(set(effects) - {"alternate"})}
+    cue = {
+        "type": "object",
+        "required": ["beat", "label", "left", "right"],
+        "additionalProperties": False,
+        "properties": {
+            "beat": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Zero-based inspect_midi beat index.",
+            },
+            "label": {"type": "string"},
+            "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Optional exact recording second. Notes stretch between cues.",
+            },
+            "left": lane,
+            "right": lane,
+            "speed": {"type": "number", "minimum": 0.1, "maximum": 3},
+            "colors": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[0-9A-Fa-f]{6}$"},
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "Left and right RGB tints in hex without #.",
+            },
+            "sweep": {
+                "type": "string",
+                "enum": list(SWEEPS),
+                "description": "Moving gold band every four beats from this cue.",
+            },
+            "parts": {
+                "type": "string",
+                "enum": list(PARTS),
+                "description": "Together on both poles, split melody left and rhythm right, swap, answer every four beats, or quiet for no notes.",
+            },
+        },
+    }
     return [
         {
             "name": "get_show_state",
@@ -642,10 +700,40 @@ def tool_definitions() -> list[dict[str, Any]]:
                 "additionalProperties": False,
             },
         },
+        {
+            "name": "inspect_midi",
+            "description": "Inspect the controller MIDI match, beat times, estimated sections, instrument counts and saved cues without changing playback.",
+            "inputSchema": {
+                "type": "object",
+                "properties": song,
+                "required": ["artist", "title"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "save_choreography",
+            "description": "Compile two-pole cues for automatic recall on the next matching artist and title. Start at beat zero, space changes by at least one second. Preview first. Does not interrupt playback.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["artist", "title", "cues"],
+                "additionalProperties": False,
+                "properties": {
+                    **song,
+                    "cues": {"type": "array", "minItems": 1, "maxItems": 128, "items": cue},
+                    "preview": {"type": "boolean", "description": "True validates without saving."},
+                    "replace": {
+                        "type": "boolean",
+                        "description": "Explicitly replace a previously authored show.",
+                    },
+                },
+            },
+        },
     ]
 
 
 def call_tool(client: ShowClient, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name in ("inspect_midi", "save_choreography"):
+        return client.author(name, args)
     if name == "get_show_state":
         return public_show(client.get_state())
     if name == "list_effects":

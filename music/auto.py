@@ -163,6 +163,7 @@ def adopt_station_track(
     score_file = ""
     if prepared and prepared.get("clips"):
         show = prepared
+        score_file = prepared.get("score_file", "")
         duration = duration_seconds(prepared.get("duration") or track.get("duration"))
     else:
         duration = duration_seconds(track.get("duration"))
