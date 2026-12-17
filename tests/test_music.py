@@ -23,7 +23,7 @@ from music.midi import MidiLibrary, analysis_from_midi, compact_title, title_for
 from music.scorepaint import paint_notes
 from music.follow import features_from_pcm, follow_pcm, pcm_rms
 from music.identify import match_show, note_now_playing, slew, title_key
-from music.nowplaying import parse_history
+from music.nowplaying import StreamClock, parse_history, parse_icy
 from music.show import (
     MusicError,
     activate_show,
@@ -368,6 +368,29 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(slew(10.0, 12.0), 10.35)
         self.assertEqual(slew(10.0, 10.1), 10.1)
 
+    def test_embedded_titles_override_late_history_and_repeated_tags(self):
+        clock = StreamClock()
+        old = parse_icy(b"""StreamTitle='Andy Williams - text="Happy Holiday" song_spot="M" TPID="7" length="00:02:34" ';""")
+        self.assertEqual(old["artist"], "Andy Williams")
+        self.assertEqual(old["duration"], 154)
+        history = dict(track_id="7", elapsed=101)
+        self.assertTrue(clock.observe(old, 100, history))
+        self.assertEqual(clock.current(102)["elapsed"], 72)
+        self.assertFalse(clock.observe(None, 104))
+        spot = parse_icy(b'text="Listener" song_spot="T"')
+        self.assertTrue(is_break_title(spot["title"]))
+        clock.observe(spot, 105)
+        song = parse_icy(b"""StreamTitle='Anne Murray - text="Winter Wonderland" song_spot="M" TPID="8" length="00:02:55" ';""")
+        self.assertTrue(clock.observe(song, 110, history))
+        self.assertFalse(clock.observe(song, 114, history))
+        self.assertEqual(clock.current(115)["elapsed"], 5)
+        self.assertEqual(clock.current(115)["track_id"], "8")
+        self.assertIsNone(clock.current(130))
+        self.assertIsNone(parse_icy(b"garbage"))
+        extra = parse_icy(b'''StreamTitle='title="This Christmas",artist="CHRISTINA AGUILERA",url="song_spot="F" TPID="10470421" length="00:03:59""';''')
+        self.assertEqual(extra, dict(title="This Christmas", artist="CHRISTINA AGUILERA",
+                                     track_id="10470421", duration=239))
+
     def test_track_history_names_the_song_without_aligning_the_clock(self):
         track = parse_history(
             {
@@ -456,6 +479,41 @@ class SourceTests(unittest.TestCase):
         self.assertTrue(music["on_break"])
         self.assertFalse(arrangement["playing"])
         self.assertEqual(music["override_mode"], "candycane")
+
+    def test_station_drift_is_bounded_and_preserves_offset(self):
+        music = dict(fresh_music(), autonomous=True, source_kind="stream")
+        arr = _arrangement()
+        arr["clock"]["sync_offset"] = -3.0
+        track = dict(title="Song", track_id="9", duration=200, elapsed=30)
+        adopt_station_track(music, arr, track, None, 10.0, MODES)
+        clips = arr["clips"]
+        self.assertAlmostEqual(resolve_playhead(arr, 10), 27)
+        for now, elapsed, expected in [(12, 32.1, 29), (14, 35, 31.35), (16, 36, 33)]:
+            track["elapsed"] = elapsed
+            self.assertFalse(adopt_station_track(music, arr, track, None, now, MODES))
+            self.assertAlmostEqual(resolve_playhead(arr, now), expected)
+            self.assertIs(arr["clips"], clips)
+        apply_music_action(arr, music, dict(action="set_offset", seconds=2), 16, MODES)
+        self.assertAlmostEqual(resolve_playhead(arr, 16), 38)
+        adopt_station_track(music, arr, dict(track, elapsed=38), None, 18, MODES)
+        self.assertAlmostEqual(resolve_playhead(arr, 18), 40)
+
+    def test_station_correction_skips_invalid_samples_and_other_clocks(self):
+        music = dict(fresh_music(), autonomous=True)
+        arr = _arrangement()
+        track = dict(title="Song", track_id="9", duration=200, elapsed=30)
+        adopt_station_track(music, arr, track, None, 10, MODES)
+        for sample in (None, "bad", -1, float("nan")):
+            adopt_station_track(music, arr, dict(track, elapsed=sample), None, 12, MODES)
+            self.assertAlmostEqual(resolve_playhead(arr, 12), 32)
+        for obj, key, value in ((arr, "playing", False), (music, "manual_hold", True),
+                                (music, "station_show", False), (arr["clock"], "follow", "measured")):
+            old = obj[key]
+            obj[key] = value
+            before = arr["clock"].copy()
+            adopt_station_track(music, arr, track, None, 12, MODES)
+            self.assertEqual(arr["clock"], before)
+            obj[key] = old
 
     def test_a_generated_show_uses_the_board(self):
         analysis = template_analysis(

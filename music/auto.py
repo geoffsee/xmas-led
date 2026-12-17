@@ -8,12 +8,13 @@ elapsed time. This is a structural guess, not a transcription of the record.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from music.breaks import is_break_title, song_ended
 from music.catalog import Catalog
 from music.compile import compile_analysis
-from music.identify import note_now_playing
+from music.identify import note_now_playing, slew
 from music.midi import MidiLibrary, analysis_from_midi
 from music.show import activate_show, pause_transport
 
@@ -103,6 +104,27 @@ def _enter_break(music: dict[str, Any], arrangement: dict[str, Any], now: float)
         pause_transport(arrangement, now)
 
 
+def _correct_station_clock(arrangement: dict[str, Any], track: dict[str, Any], now: float) -> None:
+    """Nudge the free-running station clock without moving the user's offset."""
+    clock = arrangement.get("clock") or {}
+    if not arrangement.get("playing") or clock.get("source") != "external" or clock.get("follow") != "free":
+        return
+    updated = clock.get("updated_at")
+    if updated is None:
+        return
+    try:
+        elapsed = float(track.get("elapsed"))
+    except (TypeError, ValueError):
+        return
+    if not math.isfinite(elapsed) or elapsed < 0:
+        return
+    # Compare before sync_offset and playhead clamping (e.g. a delayed intro).
+    current = clock["position"] + max(0.0, now - updated) * clock["rate"]
+    if abs(elapsed - current) > 0.15:
+        clock["position"] = slew(current, elapsed)
+        clock["updated_at"] = now
+
+
 def adopt_station_track(
     music: dict[str, Any],
     arrangement: dict[str, Any],
@@ -126,6 +148,8 @@ def adopt_station_track(
         music["station_track"] = track_id
         return True
     if music.get("station_track") == track_id and arrangement.get("clips"):
+        if music.get("station_show") and not music.get("on_break") and not music.get("finished"):
+            _correct_station_clock(arrangement, track, now)
         return False
     prepared = catalog.load(str(music.get("prepared_id") or "")) if catalog and music.get("prepared_id") else None
     score_file = ""
@@ -161,6 +185,9 @@ def adopt_station_track(
         allowed_modes,
     )
     music["station_track"] = track_id
+    # activate_show seeks to an absolute playhead. Station times are raw
+    # positions, so apply the configured offset from the very first frame.
+    arrangement["clock"]["position"] = position
     music["station_show"] = True
     music["auto_show"] = True
     music["on_break"] = False

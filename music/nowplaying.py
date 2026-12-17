@@ -1,14 +1,14 @@
 """Now-playing lookup for 105.3 The Breeze.
 
-``currentTrackMeta`` is empty for station 4900. The track-history feed is the
-working source: the first row is the song the station says is on the air.
-``startTime`` is the station's wall clock, so the elapsed value is a hint for
-the display. It is not a recording alignment.
+Embedded ICY tags mark song changes on the Breeze stream. The first row
+of track history provides an approximate position when joining mid-song
+or when stream metadata is unavailable.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.request
 from typing import Any
@@ -54,3 +54,88 @@ def fetch_current(url: str = TRACK_HISTORY, *, timeout: float = 8.0) -> dict[str
     if not isinstance(payload, dict):
         return None
     return parse_history(payload, now=time.time())
+
+
+def parse_icy(block: bytes) -> dict[str, Any] | None:
+    """Read iHeart song and interstitial tags from an ICY metadata block."""
+    text = block.rstrip(b"\0").decode("utf-8", errors="replace")
+    # A second iHeart format nests song_spot inside a quoted url field.
+    text = text.replace('url="song_spot=', 'song_spot=')
+    fields = dict(re.findall(r'(\w+)="([^"]*)"', text))
+    kind = fields.get("song_spot")
+    if not kind:
+        return None
+    title = fields.get("text", "").strip()
+    artist = text.partition("StreamTitle='")[2].partition(' - text="')[0].strip()
+    if kind == "F" and fields.get("title") and fields.get("artist"):
+        title = fields["title"].strip()
+        artist = fields["artist"].strip()
+    elif kind != "M":
+        return dict(title="Station ID", artist="", track_id="break", duration=None)
+    if not title:
+        return None
+    duration = None
+    length = fields.get("length", "")
+    if re.fullmatch(r"\d{2}:\d{2}:\d{2}", length):
+        h, m, s = map(int, length.split(":"))
+        duration = h * 3600 + m * 60 + s
+    track_id = fields.get("TPID")
+    if not track_id or track_id == "0":
+        track_id = fields.get("spEventID") or f"{artist}|{title}"
+    return dict(title=title, artist=artist, track_id=track_id, duration=duration)
+
+
+def stream_tags(url: str):
+    """Yield one sample per ICY block, including empty heartbeat blocks."""
+    request = urllib.request.Request(url, headers={"Icy-MetaData": "1", "User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        interval = int(response.headers.get("icy-metaint", "0"))
+        if not 0 < interval <= 1024 * 1024:
+            raise ValueError("No usable ICY metadata interval")
+        while True:
+            if len(response.read(interval)) != interval:
+                raise EOFError("Stream ended")
+            size = response.read(1)
+            if not size:
+                raise EOFError("Missing ICY block size")
+            block = response.read(size[0] * 16)
+            if len(block) != size[0] * 16:
+                raise EOFError("Incomplete ICY block")
+            yield parse_icy(block) if block else None
+
+
+def estimate_stream_time(history):
+    # The station wall clock led the stream by ~31s in a measured transition.
+    # Only use this estimate when the actual transition was missed.
+    elapsed = history.get("elapsed")
+    if elapsed is None:
+        return history
+    return dict(history, elapsed=max(0.0, float(elapsed) - 31.0))
+
+
+class StreamClock:
+    """Time each song from its first embedded tag. History only seeds a mid-song join."""
+
+    def __init__(self):
+        self.track = None
+        self.started = 0.0
+        self.last_block = None
+
+    def observe(self, tag, now, history=None):
+        self.last_block = now
+        if not tag or (self.track and self.track["track_id"] == tag["track_id"]):
+            return False
+        elapsed = 0.0
+        if not self.track and history and history["track_id"] == tag["track_id"]:
+            elapsed = estimate_stream_time(history).get("elapsed") or 0.0
+        self.track = tag
+        self.started = now - elapsed
+        return True
+
+    def current(self, now):
+        if not self.track or self.last_block is None or now - self.last_block > 15:
+            return None
+        elapsed = max(0.0, now - self.started)
+        if elapsed > (self.track.get("duration") or 210) + 20:
+            return None
+        return dict(self.track, elapsed=round(elapsed, 1))

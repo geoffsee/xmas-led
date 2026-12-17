@@ -256,6 +256,7 @@ def apply_music_action(
     action = str(payload.get("action") or "")
     if action == "activate":
         activate_show(arrangement, music, payload, now, allowed_modes)
+        music["station_show"] = False
         return
     if action == "seek":
         try:
@@ -328,7 +329,12 @@ def apply_music_action(
             seconds = float(payload["seconds"])
         except (KeyError, TypeError, ValueError) as exc:
             raise MusicError("set_offset requires seconds") from exc
-        set_sync_offset(arrangement, seconds, now)
+        if music.get("station_show") and arrangement.get("playing") and not music.get("manual_hold"):
+            # Keep the station timestamp intact so the requested shift takes
+            # effect immediately, independently of automatic drift correction.
+            arrangement["clock"]["sync_offset"] = max(-SYNC_LIMIT, min(SYNC_LIMIT, seconds))
+        else:
+            set_sync_offset(arrangement, seconds, now)
         return
     if action == "set_source":
         kind = str(payload.get("kind") or "none")

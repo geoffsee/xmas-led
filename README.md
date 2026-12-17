@@ -48,6 +48,10 @@ zstd -dc Christmas-MIDI.tar.zst | tar -x -C midi --strip-components=1
 
 `music/` follows a station from the same process and does not open a second Art-Net socket. Press **Music**. The stream field is already [105.3 The Breeze](https://stream.revma.ihrhls.com/zc4900). The page reads the station’s now-playing title, matches a filename in the library, and stretches that score to the song’s length. Melody, bass, kick, and snare are painted on the strips. Section clips still use the arrangement timeline. A title with no score gets a structural template. A commercial, a station ident, or a song that runs past its listed duration pauses the chart and holds a slow candy cane. A `.mid` file added to the library is picked up on the next song.
 
+For the default Breeze URL, the controller opens a second audio connection to read song changes embedded in the stream (ICY metadata). Each new song starts the show clock immediately. Every two seconds, the controller checks for drift and adjusts the show by up to 0.35 seconds. **Apply offset** shifts the lights in seconds. Use a negative value if the lights change first and a positive value if the music changes first.
+
+When joining mid-song or missing stream tags, the controller uses station history as a fallback. It subtracts an estimated 31 seconds from the station time based on a measured delay for this stream. If the first tag has no matching history entry, the show starts at zero. The next song change supplies a fresh timing reference. Buffering in your listening app can still affect synchronization.
+
 **Reactive** follows loudness. **Ambient** is the quiet fallback. **Choreographed** plays the loaded chart. **Off** returns the poles to the palette. The strip under the level meter is the station clock against the show playhead, and it prints the heard tempo next to the chart tempo.
 
 ## Agent control

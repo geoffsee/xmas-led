@@ -29,7 +29,7 @@ from music.director import tick_supervisor
 from music.follow import FOLLOWER
 from music.midi import MidiLibrary
 from music.scorepaint import paint_notes
-from music.nowplaying import fetch_current
+from music.nowplaying import StreamClock, estimate_stream_time, fetch_current, stream_tags
 from music.source import BREEZE
 from music.show import (
     MusicError,
@@ -160,16 +160,67 @@ def _open_midi_library() -> MidiLibrary:
 _MIDI_LIBRARY = _open_midi_library()
 
 
-def _refresh_now_playing() -> None:
-    try:
-        track = fetch_current()
-    except Exception as exc:
+STATION_POLL_SECONDS = 2.0
+_station_wakeup = threading.Event()
+
+
+_stream_clock = StreamClock()
+
+
+def _using_breeze() -> bool:
+    music = _state["music"]
+    return music.get("source_kind") == "stream" and music.get("source_label") == BREEZE["stream"]
+
+
+def _watch_stream_tags() -> None:
+    """Follow the station audio independently of the delayed history endpoint."""
+    global _stream_clock
+    while True:
         with _state_lock:
-            _state["music"]["meta_error"] = str(exc)
-        return
-    if not track:
-        return
+            active = _using_breeze()
+            if not active:
+                _stream_clock = StreamClock()
+        if not active:
+            time.sleep(0.5)
+            continue
+        try:
+            history = fetch_current(timeout=2)
+        except Exception:
+            history = None
+        try:
+            for tag in stream_tags(BREEZE["stream"]):
+                with _state_lock:
+                    if not _using_breeze():
+                        break
+                    if _stream_clock.observe(tag, time.perf_counter(), history):
+                        _station_wakeup.set()
+        except (OSError, EOFError, ValueError) as exc:
+            print(f"Station stream metadata unavailable: {exc}", flush=True)
+            time.sleep(3)
+
+
+def _refresh_now_playing() -> None:
     with _state_lock:
+        track = _stream_clock.current(time.perf_counter()) if _using_breeze() else None
+    if not track:
+        try:
+            track = fetch_current()
+        except Exception as exc:
+            with _state_lock:
+                _state["music"]["meta_error"] = str(exc)
+            return
+    with _state_lock:
+        if _state["music"].get("source_kind") != "stream":
+            return
+        if _using_breeze():
+            # A tag may have arrived while the slower history request ran.
+            live = _stream_clock.current(time.perf_counter())
+            if live:
+                track = live
+            elif track:
+                track = estimate_stream_time(track)
+        if not track:
+            return
         adopt_station_track(
             _state["music"],
             _state["arrangement"],
@@ -183,12 +234,16 @@ def _refresh_now_playing() -> None:
 
 def _now_playing_poll() -> None:
     """Refresh the station title. Failures stay in meta_error and do not stop Art-Net."""
+    delay = STATION_POLL_SECONDS
     while True:
-        time.sleep(20)
+        _station_wakeup.wait(delay)
+        _station_wakeup.clear()
+        started = time.monotonic()
         with _state_lock:
             listening = _state["music"].get("source_kind") == "stream"
         if listening:
             _refresh_now_playing()
+        delay = max(0.25, STATION_POLL_SECONDS - (time.monotonic() - started))
 
 
 def _music_supervisor() -> None:
@@ -2335,7 +2390,7 @@ class Handler(BaseHTTPRequestHandler):
             FOLLOWER.stop()
         if stream_url:
             FOLLOWER.start_stream(stream_url, _publish_follow)
-            threading.Thread(target=_refresh_now_playing, name="now-playing-once", daemon=True).start()
+            _station_wakeup.set()
         elif follow_path:
             FOLLOWER.start_wav(follow_path, _publish_follow, seek=seek_to or None)
         elif seek_to is not None:
@@ -2362,6 +2417,7 @@ def main() -> None:
     supervisor.start()
     titles = threading.Thread(target=_now_playing_poll, name="now-playing", daemon=True)
     titles.start()
+    threading.Thread(target=_watch_stream_tags, name="station-tags", daemon=True).start()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     with _state_lock:
         tip = _state["target_ip"]
