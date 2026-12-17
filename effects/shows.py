@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from effects.atmosphere import frostbloom, snowlock
 from effects.helpers import (
-    GOLD,
     RED,
+    SAPPHIRE,
     WHITE,
     candy_bands,
     lerp_rgb,
@@ -21,7 +21,7 @@ def duskintro(n, tt, s, port_idx, solid_rgb, fx, rng):
     u = show_phase(tt, 12.0)
     if u < 0.3:
         k = smoothstep(u / 0.3) * 0.25
-        return [scale(GOLD, k)] * n
+        return [scale(SAPPHIRE, k)] * n
     bands = candy_bands(n, (tt - 12.0 * 0.3) * 6.0, max(6.0, n / 10.0))
     fade = smoothstep((u - 0.3) / 0.7)
     return [scale(bands[i], fade) for i in range(n)]
@@ -66,9 +66,9 @@ def dawnoutro(n, tt, s, port_idx, solid_rgb, fx, rng):
     bands = candy_bands(n, tt * (8.0 * (1.0 - u)), max(6.0, n / 10.0))
     if u < 0.5:
         return [scale(bands[i], 1.0 - u * 0.4) for i in range(n)]
-    warm = lerp_rgb(RED, GOLD, (u - 0.5) / 0.5)
+    final_color = lerp_rgb(RED, SAPPHIRE, (u - 0.5) / 0.5)
     fade = 1.0 - smoothstep((u - 0.5) / 0.5)
-    return [scale(warm, fade * 0.7)] * n
+    return [scale(final_color, fade * 0.7)] * n
 
 
 RENDERERS = {

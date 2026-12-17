@@ -56,8 +56,8 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(render_effect("solid", 0, 0.0, 1.0, 0, (1, 2, 3)), [])
 
     def test_unknown_mode_falls_back_to_solid(self):
-        out = render_effect("not-a-mode", 8, 0.0, 1.0, 0, (9, 8, 7))
-        self.assertEqual(out, [(9, 8, 7)] * 8)
+        out = render_effect("not-a-mode", 8, 0.0, 1.0, 0, (9, 7, 8))
+        self.assertEqual(out, [(9, 7, 8)] * 8)
 
 
 if __name__ == "__main__":

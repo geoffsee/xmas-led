@@ -6,10 +6,10 @@ import math
 
 from effects.classic import chase, icicle, plasma
 from effects.helpers import (
-    GOLD,
     GREEN,
     ICE,
     RED,
+    SAPPHIRE,
     Rgb,
     clamp_rgb,
     hsv,
@@ -37,7 +37,7 @@ def candle(n, tt, s, port_idx, solid_rgb, fx, rng):
     for i in range(n):
         height = i / max(1, n - 1)
         k = (0.35 + 0.65 * height) * flicker
-        out.append(clamp_rgb(255 * k, 170 * k, 70 * k))
+        out.append(clamp_rgb(220 * k, 235 * k, 255 * k))
     return out
 
 
@@ -203,7 +203,7 @@ def garlandsag(n, tt, s, port_idx, solid_rgb, fx, rng):
 
 
 def colortide(n, tt, s, port_idx, solid_rgb, fx, rng):
-    colors = (RED, GREEN, GOLD, ICE)
+    colors = (RED, GREEN, SAPPHIRE, ICE)
     span = len(colors)
     u = (tt * 0.15) % span
     i0 = int(u) % span

@@ -7,6 +7,8 @@ import socket
 import struct
 import time
 
+from pi.pixel_output import without_orange
+
 TARGET_IP = "192.168.1.50"
 ARTNET_PORT = 6454
 PIXELS = 150
@@ -33,7 +35,7 @@ def build_artdmx(universe: int, data: bytes) -> bytes:
 
 
 def solid(r: int, g: int, b: int) -> bytes:
-    return bytes([r, g, b] * PIXELS)
+    return bytes(without_orange(r, g, b) * PIXELS)
 
 
 def stream(sock: socket.socket, universe: int, color: tuple[int, int, int], seconds: float) -> None:

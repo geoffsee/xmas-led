@@ -8,6 +8,8 @@ import struct
 import time
 import uuid
 
+from pi.pixel_output import without_orange
+
 TARGET_IP = "192.168.1.50"
 SACN_PORT = 5568
 PIXEL_COUNT = 20
@@ -58,7 +60,7 @@ def build_sacn(universe: int, data: bytes, sequence: int) -> bytes:
 
 
 def solid_rgb(r: int, g: int, b: int, pixels: int = PIXEL_COUNT) -> bytes:
-    return bytes([r, g, b] * pixels)
+    return bytes(without_orange(r, g, b) * pixels)
 
 
 def stream_universe(

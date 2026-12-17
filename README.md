@@ -22,6 +22,15 @@ See **[pi/README.md](pi/README.md)** for:
 - systemd service that starts on boot
 - dusk→dawn schedule from sunrise/sunset
 
+## Pixel colors
+
+The preview and both output ports block orange and amber at every brightness.
+When red exceeds green and green exceeds blue, the controller lowers green
+to match blue. Pure red, true yellow, white, and blackout are unchanged.
+The filter in `pi/pixel_output.py` runs after music overlays and fades,
+before RGB channels are reordered for the hardware. Saved shows and manual
+settings retain their original input values.
+
 ## Effects
 
 Modes live in the `effects/` package (classic, helix, pair, atmosphere, shows) and appear in the web UI mode rail. Highlights:

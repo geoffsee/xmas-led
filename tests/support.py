@@ -7,7 +7,7 @@ import unittest
 
 from effects import fresh_fx, render_effect
 
-SOLID = (180, 40, 28)
+SOLID = (180, 28, 40)
 N = 32
 SPEED = 0.8
 

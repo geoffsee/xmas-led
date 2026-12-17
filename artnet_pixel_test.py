@@ -7,6 +7,8 @@ import socket
 import struct
 import time
 
+from pi.pixel_output import without_orange
+
 TARGET_IP = "192.168.1.50"
 ARTNET_PORT = 6454
 PIXEL_COUNT = 20  # first ~20 pixels
@@ -42,7 +44,7 @@ def build_artdmx(universe: int, data: bytes) -> bytes:
 
 
 def solid_rgb(r: int, g: int, b: int, pixels: int = PIXEL_COUNT) -> bytes:
-    return bytes([r, g, b] * pixels)
+    return bytes(without_orange(r, g, b) * pixels)
 
 
 def send_and_listen_poll(sock: socket.socket, timeout: float = 1.5) -> None:

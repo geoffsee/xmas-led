@@ -10,7 +10,7 @@ Rgb = tuple[int, int, int]
 RED: Rgb = (220, 28, 34)
 WHITE: Rgb = (245, 245, 240)
 GREEN: Rgb = (20, 120, 55)
-GOLD: Rgb = (220, 160, 40)
+SAPPHIRE: Rgb = (45, 110, 240)
 ICE: Rgb = (180, 220, 255)
 
 

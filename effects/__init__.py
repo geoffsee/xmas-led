@@ -14,6 +14,7 @@ from collections.abc import Callable
 
 from effects import atmosphere, classic, helix, pair, shows
 from effects.helpers import Rgb, fresh_fx
+from pi.pixel_output import without_orange
 
 EffectFn = Callable[..., list[Rgb]]
 
@@ -131,7 +132,7 @@ def render_effect(
     scratch = fx if fx is not None else fresh_fx()
     rand = rng if rng is not None else random.Random()
     fn = RENDERERS.get(mode, classic.solid)
-    return fn(n, tt, s, port_idx, solid, scratch, rand)
+    return [without_orange(*pixel) for pixel in fn(n, tt, s, port_idx, solid, scratch, rand)]
 
 
 __all__ = [

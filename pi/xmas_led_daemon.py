@@ -16,7 +16,13 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from sun import lighting_window
+if __package__:
+    from .pixel_output import rgb_bytes
+    from .sun import lighting_window
+else:
+    from pixel_output import rgb_bytes
+
+    from sun import lighting_window
 
 log = logging.getLogger("xmas-led")
 
@@ -34,18 +40,6 @@ def load_config(path: Path) -> dict:
         return json.load(f)
 
 
-def encode_color(r: int, g: int, b: int, order: str) -> tuple[int, int, int]:
-    order = order.upper()
-    return {
-        "RGB": (r, g, b),
-        "GRB": (g, r, b),
-        "BRG": (b, r, g),
-        "GBR": (g, b, r),
-        "BGR": (b, g, r),
-        "RBG": (r, b, g),
-    }.get(order, (r, g, b))
-
-
 def build_artdmx(universe: int, data: bytes) -> bytes:
     length = len(data)
     if length % 2:
@@ -60,20 +54,6 @@ def build_artdmx(universe: int, data: bytes) -> bytes:
         + struct.pack(">H", length)
         + data
     )
-
-
-def rgb_bytes(pixels: list[tuple[int, int, int]], order: str) -> bytes:
-    out = bytearray(len(pixels) * 3)
-    for i, (r, g, b) in enumerate(pixels):
-        c0, c1, c2 = encode_color(
-            max(0, min(255, int(r))),
-            max(0, min(255, int(g))),
-            max(0, min(255, int(b))),
-            order,
-        )
-        j = i * 3
-        out[j], out[j + 1], out[j + 2] = c0, c1, c2
-    return bytes(out)
 
 
 def _smoothstep(t: float) -> float:

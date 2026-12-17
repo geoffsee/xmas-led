@@ -49,6 +49,7 @@ from music.show import (
 from music.source import BREEZE
 from music.stage import Stage, scene_at
 from music.tempo import BeatLock
+from pi.pixel_output import rgb_bytes
 from sun import lighting_window
 
 TARGET_IP = "192.168.1.50"
@@ -317,19 +318,6 @@ def _reset_fx_scratch() -> None:
     _fx["t0"] = started
 
 
-def encode_color(r: int, g: int, b: int, order: str) -> tuple[int, int, int]:
-    order = order.upper()
-    mapping = {
-        "RGB": (r, g, b),
-        "GRB": (g, r, b),
-        "BRG": (b, r, g),
-        "GBR": (g, b, r),
-        "BGR": (b, g, r),
-        "RBG": (r, b, g),
-    }
-    return mapping.get(order, (r, g, b))
-
-
 def build_artdmx(universe: int, data: bytes) -> bytes:
     length = len(data)
     if length % 2:
@@ -344,22 +332,6 @@ def build_artdmx(universe: int, data: bytes) -> bytes:
         + struct.pack(">H", length)
         + data
     )
-
-
-def rgb_bytes(pixels: list[tuple[int, int, int]], order: str) -> bytes:
-    out = bytearray(len(pixels) * 3)
-    for i, (r, g, b) in enumerate(pixels):
-        c0, c1, c2 = encode_color(
-            max(0, min(255, int(r))),
-            max(0, min(255, int(g))),
-            max(0, min(255, int(b))),
-            order,
-        )
-        j = i * 3
-        out[j] = c0
-        out[j + 1] = c1
-        out[j + 2] = c2
-    return bytes(out)
 
 
 def port_pixel_count(port: dict, default: int) -> int:
@@ -610,7 +582,7 @@ def artnet_loop() -> None:
                     active = identity if want_output and p.get("enabled", True) else None
                     frame = stage.paint(frame, idx, active, now_mono, level, motion, beat)
                     if now_mono >= preview_due:
-                        frames.append(bytes(channel for pixel in frame for channel in pixel).hex())
+                        frames.append(rgb_bytes(frame, "RGB").hex())
                     packet = build_artdmx(uni, rgb_bytes(frame, order))
                     sock.sendto(packet, (ip, ARTNET_PORT))
                 if frames:

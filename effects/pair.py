@@ -6,10 +6,10 @@ import math
 
 from effects.classic import twinkle, wipe
 from effects.helpers import (
-    GOLD,
     GREEN,
     ICE,
     RED,
+    SAPPHIRE,
     WHITE,
     candy_bands,
     lerp_rgb,
@@ -77,7 +77,7 @@ def colorswap(n, tt, s, port_idx, solid_rgb, fx, rng):
 
 
 def palettelock(n, tt, s, port_idx, solid_rgb, fx, rng):
-    palettes = ((RED, WHITE), (RED, GREEN), (GOLD, WHITE), (ICE, WHITE))
+    palettes = ((RED, WHITE), (RED, GREEN), (SAPPHIRE, WHITE), (ICE, WHITE))
     idx = int(tt * 0.12) % len(palettes)
     a, b = palettes[idx]
     band = max(6.0, n / 10.0)

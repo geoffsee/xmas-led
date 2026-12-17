@@ -43,7 +43,7 @@ def accent(frame, motion, beat, idx):
     side = int(beat) % 2
     if motion == "off":
         return
-    tint = (255, 193, 81)
+    tint = (210, 240, 255)
     if motion == "relay":
         if idx != side:
             return

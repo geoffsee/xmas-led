@@ -56,7 +56,7 @@ def paint_notes(
             direction = note.get("direction")
             reverse = direction == "fall" or (direction == "cross" and port_idx == 1)
             center = 1.0 - progress if reverse else progress
-            _band(frame, (0.95 - 0.45 * progress), (255, 183, 66), center, 0.14)
+            _band(frame, (0.95 - 0.45 * progress), (145, 220, 255), center, 0.14)
             continue
         env = (1.0 - age / duration) ** 1.35
         gain = env * (0.4 + 0.6 * float(note.get("v") or 0.0))
