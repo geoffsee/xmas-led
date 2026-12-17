@@ -42,7 +42,9 @@ def empty_analysis() -> dict[str, Any]:
     }
 
 
-def recording_id(*, title: str = "", bpm: float | None = None, beats: list[float] | None = None) -> str:
+def recording_id(
+    *, title: str = "", bpm: float | None = None, beats: list[float] | None = None
+) -> str:
     """Stable id from the timing grid. The same recording analyzes to the same id."""
     head = ",".join(f"{float(beat):.3f}" for beat in (beats or [])[:64])
     payload = f"{title}|{'' if bpm is None else round(float(bpm), 2)}|{head}"

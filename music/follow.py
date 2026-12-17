@@ -281,11 +281,7 @@ class Follower:
             self._thread = None
         if control is not None:
             control.stop()
-        if (
-            thread is not None
-            and thread.is_alive()
-            and thread is not threading.current_thread()
-        ):
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
             thread.join(timeout=1.0)
 
     def running(self) -> bool:

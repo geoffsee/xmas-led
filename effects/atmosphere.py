@@ -24,10 +24,7 @@ def aurora(n, tt, s, port_idx, solid_rgb, fx, rng):
     out = []
     for i in range(n):
         x = i / max(1, n - 1)
-        v = (
-            math.sin(x * 5.0 + tt * 0.7 + offset)
-            + 0.5 * math.sin(x * 11.0 - tt * 0.45)
-        ) / 1.5
+        v = (math.sin(x * 5.0 + tt * 0.7 + offset) + 0.5 * math.sin(x * 11.0 - tt * 0.45)) / 1.5
         hue = 0.35 + 0.18 * v
         out.append(hsv(hue, 0.75, 0.35 + 0.55 * (0.5 + 0.5 * v)))
     return out

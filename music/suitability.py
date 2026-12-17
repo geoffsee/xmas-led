@@ -89,6 +89,7 @@ ROLE_COLORS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int]]] = {
     "phrase": ((196, 36, 32), (200, 150, 48)),
 }
 
+
 def modes_for(
     role: str,
     occurrence: int,
@@ -105,11 +106,7 @@ def modes_for(
     usable = [pair for pair in pool if pair[0] in allowed_set and pair[1] in allowed_set]
     if not usable:
         return ("candycane", "halfoffset")
-    if (
-        role == "chorus"
-        and occurrence == 0
-        and ("counterrotate", "counterrotate") in usable
-    ):
+    if role == "chorus" and occurrence == 0 and ("counterrotate", "counterrotate") in usable:
         return ("counterrotate", "counterrotate")
     return usable[(int(occurrence) + int(seed)) % len(usable)]
 

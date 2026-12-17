@@ -68,8 +68,10 @@ def main() -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         for n in counts:
-            print(f"Lighting first {n} pixels white for {HOLD:.0f}s — "
-                  f"is the WHOLE strip lit? (dark tail means N is too small)")
+            print(
+                f"Lighting first {n} pixels white for {HOLD:.0f}s — "
+                f"is the WHOLE strip lit? (dark tail means N is too small)"
+            )
             stream(sock, frames_for_count(n), HOLD)
             stream(sock, frames_for_count(0), 1.0)
             print(f"  …off after {n}")

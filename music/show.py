@@ -42,9 +42,9 @@ def fresh_music() -> dict[str, Any]:
         "votes": [],
         "error": "",
         "partial": False,
-            "finished": False,
-            "on_break": False,
-            "aligned": False,
+        "finished": False,
+        "on_break": False,
+        "aligned": False,
         "auto_show": True,
         "station_track": "",
         "station_show": False,
@@ -179,7 +179,9 @@ def prepare_activation(
             compiled["recording_id"] = compiled["recording_id"] or normalized["recording"]["id"]
             compiled["title"] = compiled["title"] or normalized["recording"]["title"]
             compiled["artist"] = compiled["artist"] or normalized["recording"]["artist"]
-            compiled["bpm"] = compiled["bpm"] if compiled["bpm"] is not None else normalized["tempo"]["bpm"]
+            compiled["bpm"] = (
+                compiled["bpm"] if compiled["bpm"] is not None else normalized["tempo"]["bpm"]
+            )
             compiled["audio_path"] = compiled["audio_path"] or normalized["recording"]["source"]
     errors = validate_program(compiled["clips"], compiled["events"], allowed_modes=allowed_modes)
     if errors:
@@ -329,7 +331,11 @@ def apply_music_action(
             seconds = float(payload["seconds"])
         except (KeyError, TypeError, ValueError) as exc:
             raise MusicError("set_offset requires seconds") from exc
-        if music.get("station_show") and arrangement.get("playing") and not music.get("manual_hold"):
+        if (
+            music.get("station_show")
+            and arrangement.get("playing")
+            and not music.get("manual_hold")
+        ):
             # Keep the station timestamp intact so the requested shift takes
             # effect immediately, independently of automatic drift correction.
             arrangement["clock"]["sync_offset"] = max(-SYNC_LIMIT, min(SYNC_LIMIT, seconds))
@@ -504,7 +510,9 @@ def saved_clock_fields(arr: dict[str, Any], raw: dict[str, Any], now: float) -> 
     except (TypeError, ValueError):
         clock["rate"] = 1.0
     try:
-        clock["sync_offset"] = max(-SYNC_LIMIT, min(SYNC_LIMIT, float(saved.get("sync_offset", 0.0))))
+        clock["sync_offset"] = max(
+            -SYNC_LIMIT, min(SYNC_LIMIT, float(saved.get("sync_offset", 0.0)))
+        )
     except (TypeError, ValueError):
         clock["sync_offset"] = 0.0
     follow = str(saved.get("follow") or "free")

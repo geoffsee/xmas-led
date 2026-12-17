@@ -137,9 +137,7 @@ class ShowToolTests(unittest.TestCase):
         self.assertEqual(body["ports"]["2"], {"r": 0, "g": 0, "b": 0})
 
     def test_place_clip_appends_on_the_requested_lane(self) -> None:
-        placed = mcp_server.place_clip(
-            self.client, {"mode": "twins", "port": "2", "duration": 12}
-        )
+        placed = mcp_server.place_clip(self.client, {"mode": "twins", "port": "2", "duration": 12})
         clip = placed["clip"]
         self.assertEqual(clip["port"], "2")
         self.assertEqual(clip["mode"], "twins")
@@ -148,7 +146,9 @@ class ShowToolTests(unittest.TestCase):
         self.assertEqual(saved, [clip])
 
     def test_overlapping_clip_is_rejected_before_a_write(self) -> None:
-        mcp_server.place_clip(self.client, {"mode": "twins", "port": "1", "start": 0, "duration": 10})
+        mcp_server.place_clip(
+            self.client, {"mode": "twins", "port": "1", "start": 0, "duration": 10}
+        )
         posts = len(self.show.posts)
         with self.assertRaises(mcp_server.ShowError):
             mcp_server.place_clip(

@@ -59,9 +59,12 @@ def send_and_listen_poll(sock: socket.socket, timeout: float = 1.5) -> None:
             break
         replies += 1
         opcode = struct.unpack_from("<H", data, 8)[0] if len(data) >= 10 else None
-        print(f"[ArtPoll] Reply #{replies} from {addr[0]}:{addr[1]} "
-              f"({len(data)} bytes, OpCode=0x{opcode:04X})" if opcode is not None
-              else f"[ArtPoll] Reply #{replies} from {addr[0]}:{addr[1]} ({len(data)} bytes)")
+        print(
+            f"[ArtPoll] Reply #{replies} from {addr[0]}:{addr[1]} "
+            f"({len(data)} bytes, OpCode=0x{opcode:04X})"
+            if opcode is not None
+            else f"[ArtPoll] Reply #{replies} from {addr[0]}:{addr[1]} ({len(data)} bytes)"
+        )
         if len(data) >= 26 and data[:8] == b"Art-Net\x00":
             # ArtPollReply short ID / long name fields (offsets 26 and 44)
             short = data[26:44].split(b"\x00", 1)[0].decode("ascii", errors="replace")

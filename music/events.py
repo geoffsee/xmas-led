@@ -68,9 +68,7 @@ def validate_events(events: list[dict[str, Any]]) -> list[str]:
     errors: list[str] = []
     for port in ("1", "2"):
         starts = sorted(
-            float(event["start"])
-            for event in events
-            if event.get("port") in (port, "both")
+            float(event["start"]) for event in events if event.get("port") in (port, "both")
         )
         for earlier, later in itertools.pairwise(starts):
             if later - earlier < MIN_GAP:

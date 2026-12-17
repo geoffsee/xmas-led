@@ -430,7 +430,11 @@ def tool_definitions() -> list[dict[str, Any]]:
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "mode": {"type": "string", "enum": effects, "description": "Effect id from list_effects."},
+                    "mode": {
+                        "type": "string",
+                        "enum": effects,
+                        "description": "Effect id from list_effects.",
+                    },
                     "speed": {
                         "type": "number",
                         "minimum": 0.1,
@@ -519,13 +523,21 @@ def tool_definitions() -> list[dict[str, Any]]:
                 "type": "object",
                 "properties": {
                     "mode": {"type": "string", "enum": effects},
-                    "port": {"type": "string", "enum": ["1", "2"], "description": "Lane. Defaults to port 1."},
+                    "port": {
+                        "type": "string",
+                        "enum": ["1", "2"],
+                        "description": "Lane. Defaults to port 1.",
+                    },
                     "start": {
                         "type": "number",
                         "minimum": 0,
                         "description": "Start time in seconds. Omit to place the clip after the last clip on that port.",
                     },
-                    "duration": {"type": "number", "minimum": 1, "description": "Length in seconds. Defaults to 30."},
+                    "duration": {
+                        "type": "number",
+                        "minimum": 1,
+                        "description": "Length in seconds. Defaults to 30.",
+                    },
                 },
                 "required": ["mode"],
                 "additionalProperties": False,
@@ -536,7 +548,12 @@ def tool_definitions() -> list[dict[str, Any]]:
             "description": "Remove one arrangement clip on the server by id. Does not start or stop playback by itself.",
             "inputSchema": {
                 "type": "object",
-                "properties": {"id": {"type": "string", "description": "Clip id from get_show_state or place_clip."}},
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Clip id from get_show_state or place_clip.",
+                    }
+                },
                 "required": ["id"],
                 "additionalProperties": False,
             },

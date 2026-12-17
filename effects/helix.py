@@ -104,7 +104,7 @@ def tiplantern(n, tt, s, port_idx, solid_rgb, fx, rng):
     out = []
     for i in range(n):
         height = i / max(1, n - 1)
-        warm = 0.25 + 0.75 * (height ** 1.4)
+        warm = 0.25 + 0.75 * (height**1.4)
         k = warm * flicker
         out.append(clamp_rgb(255 * k * 0.95, 140 * k * 0.7 + 40 * height, 30 * k * 0.35))
     return out

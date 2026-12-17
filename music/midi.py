@@ -100,7 +100,11 @@ class MidiLibrary:
         if not self.root.is_dir():
             return 0
         for path in sorted(self.root.rglob("*")):
-            if path.name.startswith(".") or path.suffix.lower() not in {".mid", ".midi"} or not path.is_file():
+            if (
+                path.name.startswith(".")
+                or path.suffix.lower() not in {".mid", ".midi"}
+                or not path.is_file()
+            ):
                 continue
             self._files.append((compact_title(path.stem), content_words(path.stem), path))
         return len(self._files)
@@ -328,7 +332,9 @@ _SNARE = frozenset({38, 40})
 _DRUM_CHANNEL = 9
 
 
-def _clusters(pitched: list[tuple[float, int, int]], window: float) -> list[list[tuple[float, int, int]]]:
+def _clusters(
+    pitched: list[tuple[float, int, int]], window: float
+) -> list[list[tuple[float, int, int]]]:
     groups: list[list[tuple[float, int, int]]] = []
     current: list[tuple[float, int, int]] = []
     begin = -1.0
@@ -366,7 +372,9 @@ def _cover(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
     return _thin(rows, max(0.04, span / max(1, limit)))
 
 
-def perform(raw_notes: list[tuple[float, int, int, int]], scale: float, target: float) -> list[dict[str, Any]]:
+def perform(
+    raw_notes: list[tuple[float, int, int, int]], scale: float, target: float
+) -> list[dict[str, Any]]:
     """Melody, bass, kick, and snare on the station clock.
 
     A chord keeps its top note and, when it sits well below, its bottom note.

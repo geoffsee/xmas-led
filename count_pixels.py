@@ -47,7 +47,9 @@ def main() -> None:
     print(f"Pixel count walk -> {TARGET_IP}:{ARTNET_PORT}")
     print(f"Universes tried: {UNIVERSES}")
     print(f"Walking a white pixel 0..{MAX_PIXELS - 1} ({STEP_SECONDS:.2f}s each)")
-    print("Watch the strip: note the last index that lights, then it will fill solid white briefly.")
+    print(
+        "Watch the strip: note the last index that lights, then it will fill solid white briefly."
+    )
     print()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -79,8 +81,10 @@ def main() -> None:
 
         # Fill solid white across both universes (up to 340)
         print()
-        print(f"Filling solid white on universes {UNIVERSES[0]}..{UNIVERSES[0] + 1} "
-              f"and {UNIVERSES[1]}..{UNIVERSES[1] + 1} for {HOLD_ALL_SECONDS:.0f}s")
+        print(
+            f"Filling solid white on universes {UNIVERSES[0]}..{UNIVERSES[0] + 1} "
+            f"and {UNIVERSES[1]}..{UNIVERSES[1] + 1} for {HOLD_ALL_SECONDS:.0f}s"
+        )
         white = bytes([255, 255, 255] * PIXELS_PER_UNIVERSE)
         fill = {}
         for base in UNIVERSES:

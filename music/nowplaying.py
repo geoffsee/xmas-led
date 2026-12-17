@@ -48,7 +48,9 @@ def parse_history(payload: dict[str, Any], *, now: float | None = None) -> dict[
 
 
 def fetch_current(url: str = TRACK_HISTORY, *, timeout: float = 8.0) -> dict[str, Any] | None:
-    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "xmas-led"})
+    request = urllib.request.Request(
+        url, headers={"Accept": "application/json", "User-Agent": "xmas-led"}
+    )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         payload = json.loads(response.read().decode("utf-8"))
     if not isinstance(payload, dict):
@@ -60,7 +62,7 @@ def parse_icy(block: bytes) -> dict[str, Any] | None:
     """Read iHeart song and interstitial tags from an ICY metadata block."""
     text = block.rstrip(b"\0").decode("utf-8", errors="replace")
     # A second iHeart format nests song_spot inside a quoted url field.
-    text = text.replace('url="song_spot=', 'song_spot=')
+    text = text.replace('url="song_spot=', "song_spot=")
     fields = dict(re.findall(r'(\w+)="([^"]*)"', text))
     kind = fields.get("song_spot")
     if not kind:
@@ -87,7 +89,9 @@ def parse_icy(block: bytes) -> dict[str, Any] | None:
 
 def stream_tags(url: str):
     """Yield one sample per ICY block, including empty heartbeat blocks."""
-    request = urllib.request.Request(url, headers={"Icy-MetaData": "1", "User-Agent": "Mozilla/5.0"})
+    request = urllib.request.Request(
+        url, headers={"Icy-MetaData": "1", "User-Agent": "Mozilla/5.0"}
+    )
     with urllib.request.urlopen(request, timeout=10) as response:
         interval = int(response.headers.get("icy-metaint", "0"))
         if not 0 < interval <= 1024 * 1024:

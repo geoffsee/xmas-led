@@ -39,10 +39,7 @@ def _load_mono(path: Path) -> tuple[list[float], int]:
     usable = len(raw) // 2
     unpacked = struct.unpack("<" + "h" * usable, raw[: usable * 2])
     if channels > 1:
-        mono = [
-            unpacked[index] / 32768.0
-            for index in range(0, len(unpacked), channels)
-        ]
+        mono = [unpacked[index] / 32768.0 for index in range(0, len(unpacked), channels)]
     else:
         mono = [sample / 32768.0 for sample in unpacked]
     return mono, rate

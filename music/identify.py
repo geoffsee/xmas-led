@@ -30,7 +30,9 @@ def slew(current: float, target: float, limit: float = SLEW_LIMIT) -> float:
     return float(target)
 
 
-def note_now_playing(music: dict[str, Any], track: dict[str, Any], catalog: Catalog | None = None) -> None:
+def note_now_playing(
+    music: dict[str, Any], track: dict[str, Any], catalog: Catalog | None = None
+) -> None:
     """Record the station's current title. A catalog hit is availability, not sync."""
     music["title"] = str(track.get("title") or "")
     music["artist"] = str(track.get("artist") or "")

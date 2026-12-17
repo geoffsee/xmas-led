@@ -107,7 +107,11 @@ def _enter_break(music: dict[str, Any], arrangement: dict[str, Any], now: float)
 def _correct_station_clock(arrangement: dict[str, Any], track: dict[str, Any], now: float) -> None:
     """Nudge the free-running station clock without moving the user's offset."""
     clock = arrangement.get("clock") or {}
-    if not arrangement.get("playing") or clock.get("source") != "external" or clock.get("follow") != "free":
+    if (
+        not arrangement.get("playing")
+        or clock.get("source") != "external"
+        or clock.get("follow") != "free"
+    ):
         return
     updated = clock.get("updated_at")
     if updated is None:
@@ -151,7 +155,11 @@ def adopt_station_track(
         if music.get("station_show") and not music.get("on_break") and not music.get("finished"):
             _correct_station_clock(arrangement, track, now)
         return False
-    prepared = catalog.load(str(music.get("prepared_id") or "")) if catalog and music.get("prepared_id") else None
+    prepared = (
+        catalog.load(str(music.get("prepared_id") or ""))
+        if catalog and music.get("prepared_id")
+        else None
+    )
     score_file = ""
     if prepared and prepared.get("clips"):
         show = prepared
@@ -162,7 +170,9 @@ def adopt_station_track(
         if library is not None:
             matched = library.match(str(music.get("artist") or ""), str(music.get("title") or ""))
             if matched is not None:
-                analysis = analysis_from_midi(matched, duration, str(music.get("title") or ""), str(music.get("artist") or ""))
+                analysis = analysis_from_midi(
+                    matched, duration, str(music.get("title") or ""), str(music.get("artist") or "")
+                )
                 if analysis is not None:
                     score_file = matched.name
         if analysis is None:

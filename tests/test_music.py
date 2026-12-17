@@ -176,7 +176,13 @@ class ClockTests(unittest.TestCase):
         arr["playing"] = True
         arr["loop"] = False
         arr["clock"].update(
-            {"source": "external", "follow": "measured", "position": 4, "updated_at": 0, "hold_s": 2}
+            {
+                "source": "external",
+                "follow": "measured",
+                "position": 4,
+                "updated_at": 0,
+                "hold_s": 2,
+            }
         )
         self.assertAlmostEqual(resolve_playhead(arr, 10), 6)
 
@@ -248,9 +254,15 @@ class ShowTests(unittest.TestCase):
 
 class DirectorTests(unittest.TestCase):
     def test_hysteresis_and_manual_hold(self):
-        self.assertEqual(classify({"rms": 0.01, "silence": True}, has_show=False, confidence=0), "ambient")
-        self.assertEqual(classify({"rms": 0.4, "speech": True}, has_show=False, confidence=0), "ambient")
-        self.assertEqual(classify({"rms": 0.5, "onset": 1}, has_show=False, confidence=0), "reactive")
+        self.assertEqual(
+            classify({"rms": 0.01, "silence": True}, has_show=False, confidence=0), "ambient"
+        )
+        self.assertEqual(
+            classify({"rms": 0.4, "speech": True}, has_show=False, confidence=0), "ambient"
+        )
+        self.assertEqual(
+            classify({"rms": 0.5, "onset": 1}, has_show=False, confidence=0), "reactive"
+        )
         self.assertEqual(classify(None, has_show=True, confidence=0.9), "choreographed")
         music = fresh_music()
         music["autonomous"] = True
@@ -370,7 +382,9 @@ class SourceTests(unittest.TestCase):
 
     def test_embedded_titles_override_late_history_and_repeated_tags(self):
         clock = StreamClock()
-        old = parse_icy(b"""StreamTitle='Andy Williams - text="Happy Holiday" song_spot="M" TPID="7" length="00:02:34" ';""")
+        old = parse_icy(
+            b"""StreamTitle='Andy Williams - text="Happy Holiday" song_spot="M" TPID="7" length="00:02:34" ';"""
+        )
         self.assertEqual(old["artist"], "Andy Williams")
         self.assertEqual(old["duration"], 154)
         history = {"track_id": "7", "elapsed": 101}
@@ -380,16 +394,27 @@ class SourceTests(unittest.TestCase):
         spot = parse_icy(b'text="Listener" song_spot="T"')
         self.assertTrue(is_break_title(spot["title"]))
         clock.observe(spot, 105)
-        song = parse_icy(b"""StreamTitle='Anne Murray - text="Winter Wonderland" song_spot="M" TPID="8" length="00:02:55" ';""")
+        song = parse_icy(
+            b"""StreamTitle='Anne Murray - text="Winter Wonderland" song_spot="M" TPID="8" length="00:02:55" ';"""
+        )
         self.assertTrue(clock.observe(song, 110, history))
         self.assertFalse(clock.observe(song, 114, history))
         self.assertEqual(clock.current(115)["elapsed"], 5)
         self.assertEqual(clock.current(115)["track_id"], "8")
         self.assertIsNone(clock.current(130))
         self.assertIsNone(parse_icy(b"garbage"))
-        extra = parse_icy(b'''StreamTitle='title="This Christmas",artist="CHRISTINA AGUILERA",url="song_spot="F" TPID="10470421" length="00:03:59""';''')
-        self.assertEqual(extra, {"title": "This Christmas", "artist": "CHRISTINA AGUILERA",
-                                     "track_id": "10470421", "duration": 239})
+        extra = parse_icy(
+            b"""StreamTitle='title="This Christmas",artist="CHRISTINA AGUILERA",url="song_spot="F" TPID="10470421" length="00:03:59""';"""
+        )
+        self.assertEqual(
+            extra,
+            {
+                "title": "This Christmas",
+                "artist": "CHRISTINA AGUILERA",
+                "track_id": "10470421",
+                "duration": 239,
+            },
+        )
 
     def test_track_history_names_the_song_without_aligning_the_clock(self):
         track = parse_history(
@@ -506,8 +531,12 @@ class SourceTests(unittest.TestCase):
         for sample in (None, "bad", -1, float("nan")):
             adopt_station_track(music, arr, dict(track, elapsed=sample), None, 12, MODES)
             self.assertAlmostEqual(resolve_playhead(arr, 12), 32)
-        for obj, key, value in ((arr, "playing", False), (music, "manual_hold", True),
-                                (music, "station_show", False), (arr["clock"], "follow", "measured")):
+        for obj, key, value in (
+            (arr, "playing", False),
+            (music, "manual_hold", True),
+            (music, "station_show", False),
+            (arr["clock"], "follow", "measured"),
+        ):
             old = obj[key]
             obj[key] = value
             before = arr["clock"].copy()
@@ -532,16 +561,8 @@ class SourceTests(unittest.TestCase):
         self.assertIn("shows", categories)
         verses = [section for section in show["sections"] if section["role"] == "verse"]
         self.assertGreaterEqual(len(verses), 2)
-        first = {
-            clip["mode"]
-            for clip in show["clips"]
-            if clip["start"] == verses[0]["start"]
-        }
-        second = {
-            clip["mode"]
-            for clip in show["clips"]
-            if clip["start"] == verses[1]["start"]
-        }
+        first = {clip["mode"] for clip in show["clips"] if clip["start"] == verses[0]["start"]}
+        second = {clip["mode"] for clip in show["clips"] if clip["start"] == verses[1]["start"]}
         self.assertNotEqual(first, second)
 
 
@@ -628,14 +649,20 @@ class MidiMatchTests(unittest.TestCase):
             library.scan()
             wonderful = library.match("Andy Williams", "It's the Most Wonderful Time of the Year")
             self.assertEqual(wonderful.name, "the most wonderful time of the year.mid")
-            self.assertIn("themostwonderfultimeoftheyear", title_forms("It's the Most Wonderful Time of the Year"))
+            self.assertIn(
+                "themostwonderfultimeoftheyear",
+                title_forms("It's the Most Wonderful Time of the Year"),
+            )
             (root / "It's-Beginning-To-Look-A-Lot-Like-Christmas-1.mid").write_bytes(b"")
             library.scan()
             shortened = library.match("Johnny Mathis", "It's Beginning to Look Like Christmas")
             self.assertEqual(shortened.name, "It's-Beginning-To-Look-A-Lot-Like-Christmas-1.mid")
-            (root / "Its_-_Its_Beginning_to_Look_a_Lot_Like_Christmas__413299ed.mid").write_bytes(b"")
+            (root / "Its_-_Its_Beginning_to_Look_a_Lot_Like_Christmas__413299ed.mid").write_bytes(
+                b""
+            )
             library.scan()
             from music.midi import content_words
+
             self.assertEqual(
                 content_words("It's Beginning to Look Like Christmas"),
                 ["beginning", "look", "like", "christmas"],
@@ -667,7 +694,9 @@ class MidiMatchTests(unittest.TestCase):
                 "duration": 160,
                 "elapsed": 40,
             }
-            self.assertTrue(adopt_station_track(music, arrangement, track, None, 5.0, MODES, library))
+            self.assertTrue(
+                adopt_station_track(music, arrangement, track, None, 5.0, MODES, library)
+            )
             self.assertEqual(music["score_file"], "Silent Night.mid")
             self.assertAlmostEqual(arrangement["offset"], 40.0, delta=0.1)
             self.assertAlmostEqual(music["bpm"], 120.0, delta=0.1)
@@ -675,7 +704,9 @@ class MidiMatchTests(unittest.TestCase):
             music2 = fresh_music()
             music2["autonomous"] = True
             arrangement2 = _arrangement()
-            self.assertTrue(adopt_station_track(music2, arrangement2, late, None, 6.0, MODES, library))
+            self.assertTrue(
+                adopt_station_track(music2, arrangement2, late, None, 6.0, MODES, library)
+            )
             self.assertEqual(music2["score_file"], "Silent Night.mid")
             self.assertGreater(arrangement2["offset"], 150)
 
@@ -713,7 +744,9 @@ class MidiMatchTests(unittest.TestCase):
                 "duration": 160,
                 "elapsed": 4,
             }
-            self.assertTrue(adopt_station_track(music, arrangement, track, None, 5.0, MODES, library))
+            self.assertTrue(
+                adopt_station_track(music, arrangement, track, None, 5.0, MODES, library)
+            )
             self.assertTrue(arrangement["notes"])
             self.assertEqual(music["score_file"], "Carol of the Bells.mid")
 

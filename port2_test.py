@@ -49,8 +49,7 @@ def main() -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         for uni in CANDIDATES:
-            print(f"WHITE on Art-Net universe {uni} for {HOLD:.0f}s "
-                  f"(watch Port 2 strip only)")
+            print(f"WHITE on Art-Net universe {uni} for {HOLD:.0f}s (watch Port 2 strip only)")
             stream(sock, uni, (255, 255, 255), HOLD)
             stream(sock, uni, (0, 0, 0), 1.0)
             print(f"  off u{uni}")

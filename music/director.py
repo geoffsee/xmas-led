@@ -126,7 +126,9 @@ def tick_supervisor(music: dict[str, Any], arrangement: dict[str, Any], now: flo
     if music.get("finished"):
         music["operating_mode"] = "ambient"
         music["override_mode"] = music.get("override_mode") or "candycane"
-        music["override_speed"] = music.get("override_speed") if music.get("override_speed") is not None else 0.6
+        music["override_speed"] = (
+            music.get("override_speed") if music.get("override_speed") is not None else 0.6
+        )
         return
     features = music.get("features") if isinstance(music.get("features"), dict) else None
     has_show = bool(music.get("recording_id")) and bool(arrangement.get("clips"))

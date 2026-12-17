@@ -42,14 +42,8 @@ def solid(r: int, g: int, b: int) -> bytes:
 
 def main() -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    packets = {
-        uni: build_artdmx(uni, solid(r, g, b))
-        for uni, (r, g, b, _) in MAP.items()
-    }
-    off = {
-        uni: build_artdmx(uni, solid(0, 0, 0))
-        for uni in MAP
-    }
+    packets = {uni: build_artdmx(uni, solid(r, g, b)) for uni, (r, g, b, _) in MAP.items()}
+    off = {uni: build_artdmx(uni, solid(0, 0, 0)) for uni in MAP}
 
     print(f"Universe color map -> {TARGET_IP}:{ARTNET_PORT}")
     print(f"Holding {HOLD:.0f}s with ALL of these at once:")

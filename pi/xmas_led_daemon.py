@@ -81,9 +81,7 @@ def _smoothstep(t: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
-def _lerp(
-    a: tuple[int, int, int], b: tuple[int, int, int], t: float
-) -> tuple[int, int, int]:
+def _lerp(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
     t = max(0.0, min(1.0, t))
     return (
         int(a[0] + (b[0] - a[0]) * t),
@@ -234,9 +232,7 @@ def main() -> int:
                         sunset.strftime("%H:%M"),
                     )
                     # Explicit blackout so controller doesn't hold last frame
-                    send_frame(
-                        sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order
-                    )
+                    send_frame(sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order)
                 was_active = active
 
             # Periodic schedule reminder
@@ -266,17 +262,13 @@ def main() -> int:
             else:
                 # Idle day: keep a slow black heartbeat so a reboot mid-day clears pixels
                 with contextlib.suppress(OSError):
-                    send_frame(
-                        sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order
-                    )
+                    send_frame(sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order)
                 next_frame = time.perf_counter() + 1.0
                 time.sleep(1.0)
     finally:
         try:
             for _ in range(10):
-                send_frame(
-                    sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order
-                )
+                send_frame(sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order)
                 time.sleep(0.05)
         except OSError:
             pass

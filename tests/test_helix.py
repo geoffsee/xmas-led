@@ -37,6 +37,7 @@ class HelixBehaviorTests(unittest.TestCase):
         # At t=0 both start similar phase; spiral uses larger band so fewer transitions.
         spiral = frame("spiral", t=0.0)
         candy = frame("candycane", t=0.0)
+
         def transitions(out):
             return sum(1 for i in range(1, len(out)) if out[i] != out[i - 1])
 

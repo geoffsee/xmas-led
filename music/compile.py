@@ -68,9 +68,7 @@ def _coalesce(sections: list[dict[str, Any]], duration: float) -> list[dict[str,
         if end <= start:
             continue
         if start > cursor + 0.05:
-            filled.append(
-                {"start": cursor, "end": start, "label": "Phrase", "role": "phrase"}
-            )
+            filled.append({"start": cursor, "end": start, "label": "Phrase", "role": "phrase"})
         filled.append(
             {
                 "start": start,
@@ -82,9 +80,7 @@ def _coalesce(sections: list[dict[str, Any]], duration: float) -> list[dict[str,
         )
         cursor = end
     if duration - cursor > 0.05:
-        filled.append(
-            {"start": cursor, "end": duration, "label": "Phrase", "role": "phrase"}
-        )
+        filled.append({"start": cursor, "end": duration, "label": "Phrase", "role": "phrase"})
     if not filled:
         filled.append({"start": 0.0, "end": duration, "label": "Phrase", "role": "phrase"})
     merged: list[dict[str, Any]] = [dict(filled[0])]

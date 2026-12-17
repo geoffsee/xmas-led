@@ -107,9 +107,7 @@ def fire(n, tt, s, port_idx, solid_rgb, fx, rng):
 
 
 def sparkle(n, tt, s, port_idx, solid_rgb, fx, rng):
-    out = [
-        (max(0, solid_rgb[0] // 14), max(0, solid_rgb[1] // 14), max(0, solid_rgb[2] // 14))
-    ] * n
+    out = [(max(0, solid_rgb[0] // 14), max(0, solid_rgb[1] // 14), max(0, solid_rgb[2] // 14))] * n
     if rng.random() < 0.35 * s:
         fx["sparks"].append({"i": rng.randrange(n), "life": 1.0, "port": port_idx})
     alive = []
@@ -323,9 +321,7 @@ def alternate(n, tt, s, port_idx, solid_rgb, fx, rng):
 
 
 def mirror(n, tt, s, port_idx, solid_rgb, fx, rng):
-    h, s_, _ = colorsys.rgb_to_hsv(
-        solid_rgb[0] / 255, solid_rgb[1] / 255, solid_rgb[2] / 255
-    )
+    h, s_, _ = colorsys.rgb_to_hsv(solid_rgb[0] / 255, solid_rgb[1] / 255, solid_rgb[2] / 255)
     out = []
     for i in range(n):
         x = abs((i / max(1, n - 1)) * 2 - 1)

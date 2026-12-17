@@ -146,33 +146,25 @@ class ResolveClipTests(unittest.TestCase):
 class PlayheadTimeTests(unittest.TestCase):
     def test_paused_uses_offset(self):
         self.assertEqual(
-            playhead_time(
-                playing=False, t0=100.0, offset=12.5, now=200.0, length=60.0, loop=True
-            ),
+            playhead_time(playing=False, t0=100.0, offset=12.5, now=200.0, length=60.0, loop=True),
             12.5,
         )
 
     def test_playing_advances(self):
         self.assertEqual(
-            playhead_time(
-                playing=True, t0=100.0, offset=5.0, now=110.0, length=60.0, loop=True
-            ),
+            playhead_time(playing=True, t0=100.0, offset=5.0, now=110.0, length=60.0, loop=True),
             15.0,
         )
 
     def test_playing_loops(self):
         self.assertEqual(
-            playhead_time(
-                playing=True, t0=0.0, offset=0.0, now=65.0, length=60.0, loop=True
-            ),
+            playhead_time(playing=True, t0=0.0, offset=0.0, now=65.0, length=60.0, loop=True),
             5.0,
         )
 
     def test_playing_clamps_without_loop(self):
         self.assertEqual(
-            playhead_time(
-                playing=True, t0=0.0, offset=0.0, now=100.0, length=60.0, loop=False
-            ),
+            playhead_time(playing=True, t0=0.0, offset=0.0, now=100.0, length=60.0, loop=False),
             60.0,
         )
 
