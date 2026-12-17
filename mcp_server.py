@@ -18,6 +18,9 @@ from typing import Any
 
 from arrangement import normalize_clips
 from effects import MODE_CATEGORY, MODE_LABELS, MODES
+from music.compile import validate_program
+from music.show import MusicError, prepare_activation
+from music.suitability import suitability
 
 DEFAULT_URL = "http://127.0.0.1:8069"
 PROTOCOL = "2024-11-05"
@@ -30,6 +33,11 @@ TOOL_NAMES = (
     "control_show",
     "place_clip",
     "remove_clip",
+    "get_music_state",
+    "validate_arrangement",
+    "activate_music_show",
+    "set_music_mode",
+    "set_sync_offset",
 )
 
 
@@ -121,6 +129,9 @@ def public_show(state: dict[str, Any]) -> dict[str, Any]:
             "clip_mode": arr.get("clip_mode"),
             "clips": clips,
         },
+        "music": state.get("music")
+        if isinstance(state.get("music"), dict)
+        else {"operating_mode": "off", "autonomous": False, "manual_hold": False},
     }
 
 
@@ -165,9 +176,24 @@ def _overlaps(clips: list[dict[str, Any]], start: float, duration: float, port: 
 def list_effects() -> dict[str, Any]:
     return {
         "effects": [
-            {"id": mode, "label": label, "category": MODE_CATEGORY.get(mode, "classic")}
+            {
+                "id": mode,
+                "label": label,
+                "category": MODE_CATEGORY.get(mode, "classic"),
+                **{
+                    key: value
+                    for key, value in suitability(mode).items()
+                    if key in ("energy", "motion", "symmetry", "roles", "sync")
+                },
+            }
             for mode, label in MODE_LABELS.items()
-        ]
+        ],
+        "layout": {
+            "poles": "two helical strips side by side",
+            "port_1": "universe 0",
+            "port_2": "universe 1",
+            "pair_modes": "place the same pair mode on both lanes",
+        },
     }
 
 
@@ -302,6 +328,70 @@ def remove_clip(client: ShowClient, args: dict[str, Any]) -> dict[str, Any]:
         raise ShowError(f"no clip {clip_id}")
     updated = normalize_clips(kept, allowed_modes=MODES)
     return {"ok": True, "show": public_show(client.post_state({"arrangement": {"clips": updated}}))}
+
+
+def get_music_state(client: ShowClient) -> dict[str, Any]:
+    state = client.get_state()
+    music = state.get("music") if isinstance(state.get("music"), dict) else {}
+    arrangement = state.get("arrangement") if isinstance(state.get("arrangement"), dict) else {}
+    return {
+        "music": music,
+        "playhead": arrangement.get("playhead"),
+        "length": arrangement.get("length"),
+        "sections": arrangement.get("sections") or [],
+        "clock": arrangement.get("clock") or {},
+        "events": arrangement.get("events") or [],
+        "clip_id": arrangement.get("clip_id"),
+        "clip_mode": arrangement.get("clip_mode"),
+        "manual_mode": state.get("mode"),
+        "streaming": bool(state.get("streaming")),
+        "schedule_active": bool(state.get("schedule_active")),
+        "force_on": bool(state.get("force_on")),
+    }
+
+
+def validate_arrangement_tool(args: dict[str, Any]) -> dict[str, Any]:
+    errors = validate_program(args.get("clips") or [], args.get("events") or [])
+    return {"ok": not errors, "errors": errors}
+
+
+def activate_music_show(client: ShowClient, args: dict[str, Any]) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "action": "activate",
+        "position": args.get("position", 0),
+        "loop": args.get("loop", False),
+        "show": args.get("show") if isinstance(args.get("show"), dict) else args,
+    }
+    try:
+        prepare_activation(payload, MODES)
+    except MusicError as exc:
+        raise ShowError(str(exc)) from exc
+    return {"ok": True, "show": public_show(client.post_state({"music": payload}))}
+
+
+def set_music_mode(client: ShowClient, args: dict[str, Any]) -> dict[str, Any]:
+    mode = str(args.get("mode") or "")
+    if mode not in ("off", "choreographed", "reactive", "ambient", "manual"):
+        raise ShowError("unknown music mode")
+    return {
+        "ok": True,
+        "show": public_show(client.post_state({"music": {"action": "set_mode", "mode": mode}})),
+    }
+
+
+def set_sync_offset(client: ShowClient, args: dict[str, Any]) -> dict[str, Any]:
+    try:
+        seconds = float(args["seconds"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ShowError("seconds is required") from exc
+    if not -120 <= seconds <= 120:
+        raise ShowError("sync offset must be from -120 to 120 seconds")
+    return {
+        "ok": True,
+        "show": public_show(
+            client.post_state({"music": {"action": "set_offset", "seconds": seconds}})
+        ),
+    }
 
 
 def _effect_enum() -> list[str]:
@@ -451,6 +541,90 @@ def tool_definitions() -> list[dict[str, Any]]:
                 "additionalProperties": False,
             },
         },
+        {
+            "name": "get_music_state",
+            "description": (
+                "Read the musical clock, operating mode, current recording, sections, and "
+                "accent events. Use this before changing a music-driven show. High-level "
+                "decisions belong here; do not ask for individual frames."
+            ),
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "annotations": {"readOnlyHint": True},
+        },
+        {
+            "name": "validate_arrangement",
+            "description": (
+                "Check clips and musical accents before loading them. Reports dropped clips, "
+                "unknown modes, and accents packed tightly enough to strobe. Does not change the show."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "clips": {"type": "array"},
+                    "events": {"type": "array"},
+                },
+                "required": ["clips"],
+                "additionalProperties": False,
+            },
+            "annotations": {"readOnlyHint": True},
+        },
+        {
+            "name": "activate_music_show",
+            "description": (
+                "Validate a compiled show or an analysis document and load it on the server. "
+                "The external clock starts at position seconds. Loop defaults to false so the "
+                "recording plays once. Manual control, blackout, and the solar gate still win."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "show": {
+                        "type": "object",
+                        "description": "Compiled show or {analysis: {...}}.",
+                    },
+                    "analysis": {"type": "object"},
+                    "clips": {"type": "array"},
+                    "events": {"type": "array"},
+                    "position": {"type": "number", "minimum": 0},
+                    "loop": {"type": "boolean"},
+                    "title": {"type": "string"},
+                    "artist": {"type": "string"},
+                },
+                "additionalProperties": True,
+            },
+        },
+        {
+            "name": "set_music_mode",
+            "description": (
+                "Set the music operating mode: off, manual, choreographed, reactive, or ambient. "
+                "manual and off hand control back to the palette and pause a musical clock."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "enum": ["off", "manual", "choreographed", "reactive", "ambient"],
+                    }
+                },
+                "required": ["mode"],
+                "additionalProperties": False,
+            },
+        },
+        {
+            "name": "set_sync_offset",
+            "description": (
+                "Set the seconds added to the recording position before the lights render. "
+                "Positive values make the show later. Range is -120 to 120. Use this for a "
+                "known stream delay, not for beat-by-beat nudging."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {"seconds": {"type": "number", "minimum": -120, "maximum": 120}},
+                "required": ["seconds"],
+                "additionalProperties": False,
+            },
+        },
     ]
 
 
@@ -471,6 +645,16 @@ def call_tool(client: ShowClient, name: str, args: dict[str, Any]) -> dict[str, 
         return place_clip(client, args)
     if name == "remove_clip":
         return remove_clip(client, args)
+    if name == "get_music_state":
+        return get_music_state(client)
+    if name == "validate_arrangement":
+        return validate_arrangement_tool(args)
+    if name == "activate_music_show":
+        return activate_music_show(client, args)
+    if name == "set_music_mode":
+        return set_music_mode(client, args)
+    if name == "set_sync_offset":
+        return set_sync_offset(client, args)
     raise ShowError(f"unknown tool: {name}")
 
 

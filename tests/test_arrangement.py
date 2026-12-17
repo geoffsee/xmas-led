@@ -81,6 +81,23 @@ class NormalizeClipsTests(unittest.TestCase):
         )
         self.assertEqual(len(out), 2)
 
+    def test_keeps_musical_speed_and_color(self):
+        out = normalize_clips(
+            [
+                {
+                    "id": "a",
+                    "mode": "solid",
+                    "start": 0,
+                    "duration": 8,
+                    "speed": 1.2,
+                    "color": [180, 40, 28],
+                }
+            ],
+            allowed_modes=MODES,
+        )
+        self.assertEqual(out[0]["speed"], 1.2)
+        self.assertEqual(out[0]["color"], [180, 40, 28])
+
     def test_sorts_by_start(self):
         out = normalize_clips(
             [clip("aurora", 40, 10, "b"), clip("candycane", 0, 10, "a")],

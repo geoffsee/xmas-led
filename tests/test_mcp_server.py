@@ -167,6 +167,38 @@ class ShowToolTests(unittest.TestCase):
         self.assertTrue(result["show"]["arrangement"]["playing"])
         self.assertEqual(self.show.posts[-1]["arrangement"]["action"], "play")
 
+    def test_music_show_is_validated_before_post(self) -> None:
+        with self.assertRaises(mcp_server.ShowError):
+            mcp_server.activate_music_show(self.client, {"show": {"clips": []}})
+        self.assertEqual(self.show.posts, [])
+        analysis = {
+            "recording": {"title": "Carol", "duration": 8},
+            "tempo": {"bpm": 120, "confidence": 1},
+            "key": {"mode": "major", "tonic": "C", "confidence": 0.4},
+            "beats": [i * 0.5 for i in range(16)],
+            "downbeats": [0, 2, 4, 6],
+            "sections": [
+                {"start": 0, "end": 4, "label": "Verse"},
+                {"start": 4, "end": 8, "label": "Chorus"},
+            ],
+        }
+        result = mcp_server.activate_music_show(
+            self.client, {"show": {"analysis": analysis}, "position": 4}
+        )
+        self.assertTrue(result["ok"])
+        posted = self.show.posts[-1]["music"]
+        self.assertEqual(posted["action"], "activate")
+        self.assertEqual(posted["position"], 4)
+        errors = mcp_server.validate_arrangement_tool(
+            {
+                "clips": [
+                    {"id": "a", "mode": "candle", "port": "1", "start": 0, "duration": 4},
+                    {"id": "b", "mode": "aurora", "port": "1", "start": 1, "duration": 4},
+                ]
+            }
+        )
+        self.assertFalse(errors["ok"])
+
 
 def _stop(proc: subprocess.Popen) -> None:
     if proc.poll() is None:

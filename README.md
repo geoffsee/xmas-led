@@ -38,6 +38,12 @@ Each port can set its own pixel count and Art-Net universe. **Blackout** also cl
 
 The page has a timeline with one lane per universe. Drag an effect onto a lane (clips default to 30 seconds), then play, pause, stop, or loop. Clips on the same port cannot overlap. Playback runs inside the Art-Net process, so the show keeps going if you close the browser. `config.example.json` includes a starter arrangement with `playing` set to false.
 
+## Radio
+
+`music/` follows a station from the same process. It does not open a second Art-Net socket. Music on the page decodes a stream (the default is [105.3 The Breeze](https://stream.revma.ihrhls.com/zc4900)) and reads the station’s now-playing title. A matching `.mid` file under `midi/`, or the directory in `XMAS_LED_MIDI`, is stretched to that song’s duration. Melody, bass, kick, and snare are painted on the strips, and section clips still use the arrangement timeline. A title with no score gets a structural template. When the history row is a commercial, a station ident, or has run past its listed duration, the chart pauses and the poles hold a slow candy cane.
+
+The radio panel draws the station clock against the show playhead and prints the heard tempo next to the chart tempo.
+
 ## Agent control
 
 `mcp_server.py` is a local stdio MCP server. It calls `GET` and `POST /api/state` on a running `web_ui.py`. The default URL is `http://127.0.0.1:8069`; override it with `XMAS_LED_URL` or `--url`.
@@ -51,7 +57,7 @@ args = ["mcp_server.py"]
 XMAS_LED_URL = "http://127.0.0.1:8069"
 ```
 
-Tools: `get_show_state`, `list_effects`, `set_effect`, `set_port`, `set_stage`, `control_show`, `place_clip`, `remove_clip`. Setting a mode pauses the arrangement. Changing a port or speed alone leaves it playing.
+Tools: `get_show_state`, `list_effects`, `set_effect`, `set_port`, `set_stage`, `control_show`, `place_clip`, `remove_clip`, `get_music_state`, `validate_arrangement`, `activate_music_show`, `set_music_mode`, `set_sync_offset`. Setting a mode pauses the arrangement. Changing a port or speed alone leaves it playing.
 
 ## Tests
 

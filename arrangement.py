@@ -8,6 +8,19 @@ MIN_DURATION = 1.0
 DEFAULT_DURATION = 30.0
 
 
+def _clip_color(value: Any) -> list[int] | None:
+    """RGB list, or None when the clip has no tint override."""
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        return None
+    try:
+        channels = [int(channel) for channel in value]
+    except (TypeError, ValueError):
+        return None
+    if any(channel < 0 or channel > 255 for channel in channels):
+        return None
+    return channels
+
+
 def arrangement_length(clips: list[dict[str, Any]]) -> float:
     """End time of the last clip (seconds), or 0 if empty."""
     if not clips:
@@ -47,15 +60,26 @@ def normalize_clips(
         if port not in ("1", "2"):
             port = "1"
         cid = str(raw.get("id") or f"{mode}-{port}-{start:.3f}-{duration:.3f}")
-        cleaned.append(
-            {
-                "id": cid,
-                "mode": mode,
-                "port": port,
-                "start": start,
-                "duration": duration,
-            }
-        )
+        item: dict[str, Any] = {
+            "id": cid,
+            "mode": mode,
+            "port": port,
+            "start": start,
+            "duration": duration,
+        }
+        # Optional musical parameters. Manual clips omit them.
+        # ``speed`` is a multiplier on the fader, not a replacement for it.
+        if "speed" in raw:
+            try:
+                speed = float(raw["speed"])
+            except (TypeError, ValueError):
+                speed = 0.0
+            if 0.1 <= speed <= 3.0:
+                item["speed"] = speed
+        color = _clip_color(raw.get("color"))
+        if color is not None:
+            item["color"] = color
+        cleaned.append(item)
     cleaned.sort(key=lambda c: (c["port"], c["start"], c["id"]))
     accepted: list[dict[str, Any]] = []
     for clip in cleaned:
