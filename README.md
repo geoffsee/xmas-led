@@ -23,7 +23,21 @@ See **[pi/README.md](pi/README.md)** for:
 
 ## Effects
 
-Modes in the web UI include solid, candy cane, candy pulse, rainbow, plasma, comets, embers, fire, sparkle, twinkle, snow, chase, theater, meteor, wipe, icicle, breathe, alternate, and mirror. Each port can set its own pixel count and Art-Net universe. **Blackout** also clears unused universes 0–3 so controllers that hold the last frame go dark.
+Modes live in the `effects/` package (classic, helix, pair, atmosphere, shows) and appear in the web UI mode rail. Highlights:
+
+- **Classic** — solid, candy cane, candy pulse, rainbow, plasma, comets, embers, fire, sparkle, twinkle, snow, chase, theater, meteor, wipe, icicle, breathe, alternate, mirror
+- **Helix** — spiral, double ribbon, climb/falling ring, bounce, stacked rings, unfurl, drain, tip lantern, peppermint, candy melt, direction reverse
+- **Pair** (side-by-side poles) — twins, counter-rotate, half offset, echo, shared climb/fall, seesaw, color swap, palette lock, braid, mirror wind, joint wipe/breathe/twinkle, marching
+- **Atmosphere** — aurora, candle, frost bloom, snow lock, icicle lock, star field, comet/meteor pair, garland sag, color tide, ornament, rainbow helix, plasma pair
+- **Shows** — dusk intro, spin-up, climb bloom, palette tour, weather pass, dawn outro
+
+Each port can set its own pixel count and Art-Net universe. **Blackout** also clears unused universes 0–3 so controllers that hold the last frame go dark.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
 
 ## License
 
