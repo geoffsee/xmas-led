@@ -26,5 +26,19 @@
     "on_offset_minutes": -20,
     "off_offset_minutes": 20,
     "comment": "Lights ON at sunset+on_offset, OFF at sunrise+off_offset (night window)."
+  },
+  "arrangement": {
+    "playing": false,
+    "loop": true,
+    "offset": 0,
+    "clips": [
+      { "id": "starter-candy", "mode": "candycane", "port": "1", "start": 0, "duration": 60 },
+      { "id": "starter-counter", "mode": "counterrotate", "port": "1", "start": 60, "duration": 45 },
+      { "id": "starter-aurora", "mode": "aurora", "port": "1", "start": 105, "duration": 90 },
+      { "id": "starter-twins", "mode": "twins", "port": "2", "start": 0, "duration": 60 },
+      { "id": "starter-climb", "mode": "sharedclimb", "port": "2", "start": 60, "duration": 45 },
+      { "id": "starter-candle", "mode": "candle", "port": "2", "start": 105, "duration": 90 }
+    ],
+    "comment": "One lane per port/universe. playing stays false until you hit Play."
   }
 }

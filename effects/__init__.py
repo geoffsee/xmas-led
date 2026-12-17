@@ -93,6 +93,18 @@ MODE_META: tuple[tuple[str, str], ...] = (
 MODES: tuple[str, ...] = tuple(m for m, _ in MODE_META)
 MODE_LABELS: dict[str, str] = dict(MODE_META)
 
+# (group id, label, mode ids) — order matches MODE_META sections.
+MODE_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("classic", "Classic", MODES[:19]),
+    ("helix", "Helix", MODES[19:31]),
+    ("pair", "Pair", MODES[31:46]),
+    ("atmosphere", "Atmosphere", MODES[46:59]),
+    ("shows", "Shows", MODES[59:]),
+)
+MODE_CATEGORY: dict[str, str] = {
+    mode: group for group, _label, modes in MODE_GROUPS for mode in modes
+}
+
 RENDERERS: dict[str, EffectFn] = {}
 RENDERERS.update(classic.RENDERERS)
 RENDERERS.update(helix.RENDERERS)

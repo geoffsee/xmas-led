@@ -33,6 +33,25 @@ Modes live in the `effects/` package (classic, helix, pair, atmosphere, shows) a
 
 Each port can set its own pixel count and Art-Net universe. **Blackout** also clears unused universes 0–3 so controllers that hold the last frame go dark.
 
+## Arrangement
+
+The page has a timeline with one lane per universe. Drag an effect onto a lane (clips default to 30 seconds), then play, pause, stop, or loop. Clips on the same port cannot overlap. Playback runs inside the Art-Net process, so the show keeps going if you close the browser. `config.example.json` includes a starter arrangement with `playing` set to false.
+
+## Agent control
+
+`mcp_server.py` is a local stdio MCP server. It calls `GET` and `POST /api/state` on a running `web_ui.py`. The default URL is `http://127.0.0.1:8069`; override it with `XMAS_LED_URL` or `--url`.
+
+```toml
+[mcp_servers.xmas-led]
+command = "python3"
+args = ["mcp_server.py"]
+
+[mcp_servers.xmas-led.env]
+XMAS_LED_URL = "http://127.0.0.1:8069"
+```
+
+Tools: `get_show_state`, `list_effects`, `set_effect`, `set_port`, `set_stage`, `control_show`, `place_clip`, `remove_clip`. Setting a mode pauses the arrangement. Changing a port or speed alone leaves it playing.
+
 ## Tests
 
 ```bash

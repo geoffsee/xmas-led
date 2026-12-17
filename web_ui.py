@@ -15,7 +15,13 @@ from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
-from effects import MODE_META, MODES, fresh_fx, render_effect
+from arrangement import (
+    arrangement_length,
+    normalize_clips,
+    playhead_time,
+    resolve_clip,
+)
+from effects import MODE_CATEGORY, MODE_GROUPS, MODE_META, MODES, fresh_fx, render_effect
 from sun import lighting_window
 
 TARGET_IP = "192.168.1.50"
@@ -34,7 +40,7 @@ _state = {
     "speed": 0.8,
     "ports": {
         "1": {"universe": 0, "pixels": 150, "r": 180, "g": 40, "b": 28, "enabled": True},
-        "2": {"universe": 1, "pixels": 149, "r": 20, "g": 90, "b": 55, "enabled": True},
+        "2": {"universe": 1, "pixels": 150, "r": 20, "g": 90, "b": 55, "enabled": True},
     },
     "streaming": True,
     "schedule_enabled": True,
@@ -45,6 +51,13 @@ _state = {
     "last_send_ok": True,
     "last_error": "",
     "effect_name": "candycane",
+    "arrangement": {
+        "playing": False,
+        "loop": True,
+        "t0": None,
+        "offset": 0.0,
+        "clips": [],
+    },
 }
 
 _schedule = {
@@ -117,6 +130,88 @@ def port_pixel_count(port: dict, default: int) -> int:
     return max(1, min(170, n))
 
 
+def _arrangement_playhead(arr: dict, now: float | None = None) -> float:
+    clips = arr.get("clips") or []
+    return playhead_time(
+        playing=bool(arr.get("playing")),
+        t0=arr.get("t0"),
+        offset=float(arr.get("offset") or 0.0),
+        now=time.perf_counter() if now is None else now,
+        length=arrangement_length(clips),
+        loop=bool(arr.get("loop", True)),
+    )
+
+
+def _arrangement_public(arr: dict) -> dict:
+    """API-facing arrangement snapshot (no raw perf_counter t0)."""
+    clips = list(arr.get("clips") or [])
+    length = arrangement_length(clips)
+    ph = _arrangement_playhead(arr)
+    clip = resolve_clip(clips, ph, loop=bool(arr.get("loop", True)))
+    return {
+        "playing": bool(arr.get("playing")),
+        "loop": bool(arr.get("loop", True)),
+        "offset": float(arr.get("offset") or 0.0),
+        "clips": clips,
+        "playhead": ph,
+        "length": length,
+        "clip_id": clip["id"] if clip else None,
+        "clip_mode": clip["mode"] if clip else None,
+    }
+
+
+def _pause_arrangement_locked(arr: dict) -> None:
+    """Freeze playhead into offset (caller holds _state_lock)."""
+    if arr.get("playing"):
+        arr["offset"] = _arrangement_playhead(arr)
+    arr["playing"] = False
+    arr["t0"] = None
+
+
+def _apply_arrangement_body(body: dict) -> None:
+    """Merge arrangement fields from a POST body (caller holds _state_lock)."""
+    arr = _state["arrangement"]
+    if "arrangement" in body and isinstance(body["arrangement"], dict):
+        src = body["arrangement"]
+    else:
+        src = {}
+
+    if "clips" in src:
+        arr["clips"] = normalize_clips(src.get("clips") or [], allowed_modes=MODES)
+    if "loop" in src:
+        arr["loop"] = bool(src["loop"])
+
+    action = str(src.get("action") or body.get("arrangement_action") or "").lower()
+    if action == "play":
+        if arr["clips"]:
+            arr["playing"] = True
+            arr["t0"] = time.perf_counter()
+    elif action == "pause":
+        _pause_arrangement_locked(arr)
+    elif action == "stop":
+        arr["playing"] = False
+        arr["t0"] = None
+        arr["offset"] = 0.0
+    else:
+        if "playing" in src:
+            want = bool(src["playing"])
+            if want and not arr["playing"] and arr["clips"]:
+                if "offset" in src:
+                    try:
+                        arr["offset"] = max(0.0, float(src["offset"]))
+                    except (TypeError, ValueError):
+                        pass
+                arr["playing"] = True
+                arr["t0"] = time.perf_counter()
+            elif not want and arr["playing"]:
+                _pause_arrangement_locked(arr)
+        elif "offset" in src and not arr["playing"]:
+            try:
+                arr["offset"] = max(0.0, float(src["offset"]))
+            except (TypeError, ValueError):
+                pass
+
+
 
 
 def _refresh_schedule() -> tuple[bool, bool]:
@@ -175,6 +270,21 @@ def artnet_loop() -> None:
                 mode = _state["mode"]
                 speed = _state["speed"]
                 ports = {k: dict(v) for k, v in _state["ports"].items()}
+                arr = _state["arrangement"]
+                port_modes: dict[str, str] = {}
+                if arr.get("playing") and arr.get("clips"):
+                    ph = _arrangement_playhead(arr)
+                    looping = bool(arr.get("loop", True))
+                    if not looping and ph >= arrangement_length(arr["clips"]):
+                        _pause_arrangement_locked(arr)
+                        arr["offset"] = arrangement_length(arr["clips"])
+                    else:
+                        for key in ("1", "2"):
+                            clip = resolve_clip(
+                                arr["clips"], ph, loop=looping, port=key
+                            )
+                            if clip is not None:
+                                port_modes[key] = clip["mode"]
 
             if was_on is None or want_output != was_on:
                 was_on = want_output
@@ -191,7 +301,10 @@ def artnet_loop() -> None:
                         frame = [(0, 0, 0)] * pixels
                     else:
                         solid = (int(p["r"]), int(p["g"]), int(p["b"]))
-                        frame = render_effect(mode, pixels, t, speed, idx, solid, fx=_fx)
+                        port_mode = port_modes.get(key, mode)
+                        frame = render_effect(
+                            port_mode, pixels, t, speed, idx, solid, fx=_fx
+                        )
                     packet = build_artdmx(uni, rgb_bytes(frame, order))
                     sock.sendto(packet, (ip, ARTNET_PORT))
                 # Clear orphan universes so LeDMX does not keep a prior probe/sweep frame.
@@ -245,6 +358,21 @@ def load_config(path: Path) -> None:
                 _state["ports"][key]["universe"] = int(pc["universe"])
             if "pixels" in pc:
                 _state["ports"][key]["pixels"] = max(1, min(170, int(pc["pixels"])))
+        raw_arr = cfg.get("arrangement")
+        if isinstance(raw_arr, dict):
+            clips = normalize_clips(raw_arr.get("clips") or [], allowed_modes=MODES)
+            _state["arrangement"]["clips"] = clips
+            _state["arrangement"]["loop"] = bool(raw_arr.get("loop", True))
+            # Safe default: do not auto-start unless explicitly requested.
+            want_play = bool(raw_arr.get("playing", False)) and bool(clips)
+            _state["arrangement"]["playing"] = want_play
+            _state["arrangement"]["t0"] = time.perf_counter() if want_play else None
+            try:
+                _state["arrangement"]["offset"] = max(
+                    0.0, float(raw_arr.get("offset", 0.0))
+                )
+            except (TypeError, ValueError):
+                _state["arrangement"]["offset"] = 0.0
     loc = cfg.get("location") or {}
     sched = cfg.get("schedule") or {}
     if "latitude" in loc:
@@ -312,7 +440,7 @@ HTML = r"""<!DOCTYPE html>
   .wrap {
     position: relative;
     z-index: 1;
-    max-width: 980px;
+    max-width: 1120px;
     margin: 0 auto;
     padding: clamp(1.5rem, 4vw, 3rem) 1.25rem 3.5rem;
   }
@@ -375,37 +503,73 @@ HTML = r"""<!DOCTYPE html>
   .live.bad { background: var(--berry); animation: none; }
 
   .modes {
-    margin: 1.5rem 0 1.25rem;
+    margin: 1.75rem 0 1.1rem;
     animation: enter 0.8s cubic-bezier(.2,.8,.2,1) 0.12s both;
   }
   .modes-label {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--mute);
-    margin: 0 0 0.65rem;
+    margin: 0 0 0.7rem;
   }
+  .mode-groups {
+    display: grid;
+    gap: 0.7rem;
+  }
+  .mode-group {
+    display: grid;
+    grid-template-columns: 5.6rem 1fr;
+    gap: 0.55rem 0.75rem;
+    align-items: start;
+  }
+  @media (max-width: 640px) {
+    .mode-group { grid-template-columns: 1fr; gap: 0.3rem; }
+  }
+  .mode-group h3 {
+    margin: 0.35rem 0 0;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+  .mode-group h3::before {
+    content: "";
+    display: inline-block;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 2px;
+    margin-right: 0.4rem;
+    vertical-align: -1px;
+    background: var(--swatch, var(--fir));
+  }
+  .mode-group.cat-classic h3 { --swatch: #1f6b4a; }
+  .mode-group.cat-helix h3 { --swatch: #8a3a32; }
+  .mode-group.cat-pair h3 { --swatch: #1d4e6b; }
+  .mode-group.cat-atmosphere h3 { --swatch: #3d5a7a; }
+  .mode-group.cat-shows h3 { --swatch: #8a6232; }
   .mode-rail {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.32rem;
   }
   .mode-rail button {
     font: inherit;
-    font-weight: 600;
-    font-size: 0.92rem;
+    font-weight: 500;
+    font-size: 0.8rem;
     border: 1px solid var(--line);
-    background: transparent;
+    background: rgba(255, 252, 247, 0.45);
     color: var(--ink);
-    padding: 0.55rem 0.9rem;
-    border-radius: 0.35rem;
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    padding: 0.32rem 0.62rem;
+    border-radius: 999px;
+    cursor: grab;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
   }
   .mode-rail button:hover {
-    border-color: rgba(31, 107, 74, 0.45);
-    transform: translateY(-1px);
+    border-color: rgba(16, 22, 19, 0.28);
+    background: rgba(255, 252, 247, 0.85);
   }
   .mode-rail button.active {
     background: var(--ink);
@@ -413,78 +577,345 @@ HTML = r"""<!DOCTYPE html>
     color: var(--paper);
   }
 
+  .arrange {
+    margin: 0 0 1.4rem;
+    border: 1px solid var(--line);
+    background: rgba(255, 252, 247, 0.62);
+    backdrop-filter: blur(16px);
+    border-radius: 1.05rem;
+    padding: 0.95rem 1rem 0.85rem;
+    box-shadow: 0 18px 40px rgba(16, 22, 19, 0.06);
+    animation: enter 0.8s cubic-bezier(.2,.8,.2,1) 0.15s both;
+  }
+  .arrange-head {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+  }
+  @media (max-width: 760px) {
+    .arrange-head { grid-template-columns: 1fr; }
+  }
+  .arrange-title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .arrange-title strong {
+    font-family: "Syne", sans-serif;
+    font-size: 1.15rem;
+    letter-spacing: -0.03em;
+  }
+  .arrange-title span {
+    font-size: 0.75rem;
+    color: var(--mute);
+  }
+  .arrange-clock {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-size: 1.05rem;
+    text-align: right;
+  }
+  .arrange-clock small {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--mute);
+    letter-spacing: 0.04em;
+  }
+  .arrange-transport {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    justify-content: center;
+  }
+  .arrange-transport button {
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.55);
+    color: var(--ink);
+    height: 2.15rem;
+    padding: 0 0.85rem;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .arrange-transport button svg { display: block; }
+  .arrange-transport button.accent {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .arrange-transport button.accent.is-live {
+    background: var(--fir);
+    border-color: var(--fir);
+  }
+  .arrange-transport label.loop-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 2.15rem;
+    padding: 0 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--mute);
+    user-select: none;
+  }
+  .arrange-transport label.loop-toggle:has(input:checked) {
+    color: var(--ink);
+    background: rgba(255,255,255,0.7);
+  }
+  .arrange-scroll {
+    overflow-x: auto;
+    border-radius: 0.7rem;
+    background: #121815;
+    border: 1px solid rgba(16, 22, 19, 0.35);
+  }
+  .arrange-track {
+    position: relative;
+    height: 148px;
+    min-width: 100%;
+  }
+  .arrange-ruler {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 26px;
+    pointer-events: none;
+    color: rgba(247, 243, 236, 0.55);
+    font-size: 0.62rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    background: linear-gradient(#1a211d, #161c19);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .arrange-ruler span {
+    position: absolute;
+    top: 6px;
+    transform: translateX(4px);
+  }
+  .arrange-ruler span::after {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 14px;
+    width: 1px;
+    height: 6px;
+    background: rgba(255,255,255,0.28);
+  }
+  .arrange-lanes {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 34px;
+    bottom: 8px;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    gap: 6px;
+  }
+  .lane-row {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+  .lane-label {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    color: rgba(247, 243, 236, 0.78);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1.25;
+  }
+  .lane-label strong {
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    font-weight: 600;
+  }
+  .arrange-lane {
+    position: relative;
+    border-radius: 0.4rem;
+    background:
+      repeating-linear-gradient(
+        90deg,
+        rgba(255,255,255,0.04) 0,
+        rgba(255,255,255,0.04) 1px,
+        transparent 1px,
+        transparent 80px
+      ),
+      #1c2420;
+    overflow: hidden;
+  }
+  .arr-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: rgba(247, 243, 236, 0.42);
+    font-size: 0.82rem;
+    pointer-events: none;
+  }
+  .arr-clip {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    border-radius: 0.4rem;
+    color: #f7faf8;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.18);
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+  .arr-clip.cat-classic { background: linear-gradient(180deg, #2f8a60, #1b5a3c); }
+  .arr-clip.cat-helix { background: linear-gradient(180deg, #c45a4e, #7d2e28); }
+  .arr-clip.cat-pair { background: linear-gradient(180deg, #3d7ea3, #1d4e6b); }
+  .arr-clip.cat-atmosphere { background: linear-gradient(180deg, #6d88ab, #314864); }
+  .arr-clip.cat-shows { background: linear-gradient(180deg, #c4924a, #7a5524); }
+  .arr-clip.selected {
+    outline: 2px solid #f4f1ea;
+    outline-offset: 2px;
+  }
+  .clip-body {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 0.7rem;
+    pointer-events: none;
+    min-width: 0;
+  }
+  .clip-name {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .clip-dur {
+    font-size: 0.65rem;
+    opacity: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+  .arr-clip .handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    cursor: ew-resize;
+  }
+  .arr-clip .handle::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 2px;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.55);
+  }
+  .arr-clip .handle.left { left: 0; }
+  .arr-clip .handle.left::after { left: 3px; }
+  .arr-clip .handle.right { right: 0; }
+  .arr-clip .handle.right::after { right: 3px; }
+  .arr-playhead {
+    position: absolute;
+    top: 26px;
+    bottom: 8px;
+    width: 1px;
+    background: #f3d2cf;
+    pointer-events: none;
+    z-index: 4;
+    box-shadow: 0 0 0 1px rgba(177, 51, 44, 0.35);
+  }
+  .arr-playhead::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: -5px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 7px solid #f3d2cf;
+  }
+  .arrange-hint {
+    margin: 0.65rem 0 0;
+    font-size: 0.75rem;
+    color: var(--mute);
+  }
+  .arrange-scroll.drag-over {
+    outline: 2px solid rgba(47, 138, 96, 0.85);
+    outline-offset: -3px;
+  }
+
   .stage {
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
+    gap: 0.45rem;
     animation: enter 0.8s cubic-bezier(.2,.8,.2,1) 0.18s both;
-  }
-  @media (min-width: 760px) {
-    .stage { grid-template-columns: 1fr 1fr; gap: 1.15rem; }
   }
 
   .port {
-    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.7rem;
     border: 1px solid var(--line);
     background: var(--panel);
     backdrop-filter: blur(14px);
-    border-radius: 1.1rem;
-    padding: 1.1rem 1.15rem 1.25rem;
-    overflow: hidden;
-    transition: transform 0.25s ease;
+    border-radius: 0.7rem;
+    padding: 0.4rem 0.65rem;
   }
-  .port:focus-within { transform: translateY(-3px); }
-  .port-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 0.85rem;
-  }
-  .port-head h2 {
+  .port-name {
     font-family: "Syne", sans-serif;
     font-weight: 700;
-    font-size: 1.55rem;
-    letter-spacing: -0.03em;
+    font-size: 0.95rem;
+    letter-spacing: -0.02em;
+    min-width: 3.2rem;
+  }
+  .port .uni {
+    font-size: 0.72rem;
+    color: var(--mute);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .swatch {
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #222;
+    flex: 0 0 auto;
+  }
+  .port .mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     margin: 0;
   }
-  .port-head .uni {
-    font-size: 0.78rem;
-    color: var(--mute);
-    font-weight: 500;
+  .port .mini input[type="color"] {
+    width: 2.4rem;
+    height: 1.45rem;
   }
-
-  .beam {
-    position: relative;
-    height: clamp(140px, 22vw, 190px);
-    border-radius: 0.85rem;
-    border: 1px solid var(--line);
-    background: #0c100e;
-    overflow: hidden;
-    margin-bottom: 1rem;
-  }
-  .beam::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(180deg, rgba(255,255,255,0.08), transparent 35%),
-      repeating-linear-gradient(
-        90deg,
-        transparent 0,
-        transparent 6px,
-        rgba(255,255,255,0.03) 6px,
-        rgba(255,255,255,0.03) 7px
-      );
-    pointer-events: none;
-  }
-  .beam-core {
-    position: absolute;
-    inset: 18% 8%;
-    border-radius: 999px;
-    filter: blur(18px);
-    opacity: 0.95;
-    transition: background 0.25s ease, opacity 0.25s ease;
-    animation: breathe 3.6s ease-in-out infinite;
+  .port .mini input[type="number"] {
+    width: 4.2rem;
+    height: 1.7rem;
+    padding: 0 0.45rem;
   }
 
   .fields {
@@ -532,22 +963,23 @@ HTML = r"""<!DOCTYPE html>
   }
 
   .bar {
-    margin-top: 1.35rem;
+    margin-top: 0.7rem;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.35rem;
     animation: enter 0.8s cubic-bezier(.2,.8,.2,1) 0.24s both;
   }
   .bar button {
     font: inherit;
     font-weight: 600;
+    font-size: 0.82rem;
     border: 1px solid var(--line);
     background: rgba(255,255,255,0.55);
     color: var(--ink);
-    border-radius: 0.4rem;
-    padding: 0.7rem 1.05rem;
+    border-radius: 999px;
+    padding: 0.38rem 0.75rem;
     cursor: pointer;
-    transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease;
   }
   .bar button:hover { background: #fff; transform: translateY(-1px); }
   .bar button.accent {
@@ -615,53 +1047,59 @@ HTML = r"""<!DOCTYPE html>
     </div>
 
     <section class="modes" aria-label="Effect mode">
-      <p class="modes-label">Mode</p>
-      <div class="mode-rail" id="modeRail"></div>
+      <p class="modes-label">Palette</p>
+      <div class="mode-groups" id="modeRail"></div>
+    </section>
+
+    <section class="arrange" aria-label="Show arrangement">
+      <div class="arrange-head">
+        <div class="arrange-title">
+          <strong>Arrangement</strong>
+          <span id="arrMeta">No clips</span>
+        </div>
+        <div class="arrange-transport">
+          <button type="button" class="accent" id="arrPlay" aria-label="Play arrangement">
+            <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path fill="currentColor" d="M0 0v12l10-6z"/></svg>
+            Play
+          </button>
+          <button type="button" id="arrPause" aria-label="Pause arrangement">
+            <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path fill="currentColor" d="M0 0h3v12H0zm7 0h3v12H7z"/></svg>
+            Pause
+          </button>
+          <button type="button" id="arrStop" aria-label="Stop arrangement">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" d="M0 0h10v10H0z"/></svg>
+            Stop
+          </button>
+          <label class="loop-toggle"><input type="checkbox" id="arrLoop" checked /> Loop</label>
+        </div>
+        <div class="arrange-clock" id="arrClock">0:00<small>of 0:00</small></div>
+      </div>
+      <div class="arrange-scroll" id="arrScroll">
+        <div class="arrange-track" id="arrTrack">
+          <div class="arrange-ruler" id="arrRuler"></div>
+          <div class="arrange-lanes" id="arrLanes"></div>
+          <div class="arr-playhead" id="arrPlayhead"></div>
+        </div>
+      </div>
+      <p class="arrange-hint">Each lane drives one universe. Drop a chip on that lane. Drag a clip up or down to move it between universes.</p>
     </section>
 
     <section class="stage">
       <div class="port">
-        <div class="port-head">
-          <h2>Port 1</h2>
-          <span class="uni">universe <span id="uniLabel1">0</span></span>
-        </div>
-        <div class="beam"><div class="beam-core" id="beam1"></div></div>
-        <div class="fields">
-          <div class="field">
-            <label for="color1">Tint</label>
-            <input type="color" id="color1" value="#b4281c" />
-          </div>
-          <div class="field">
-            <label for="uni1">Universe</label>
-            <input type="number" id="uni1" min="0" max="32767" value="0" />
-          </div>
-          <div class="field">
-            <label for="px1">Pixels</label>
-            <input type="number" id="px1" min="1" max="170" value="150" />
-          </div>
-        </div>
+        <span class="swatch" id="beam1"></span>
+        <span class="port-name">Port 1</span>
+        <span class="uni">U<span id="uniLabel1">0</span></span>
+        <label class="mini" for="color1">Tint <input type="color" id="color1" value="#b4281c" /></label>
+        <label class="mini" for="uni1">Universe <input type="number" id="uni1" min="0" max="32767" value="0" /></label>
+        <label class="mini" for="px1">Pixels <input type="number" id="px1" min="1" max="170" value="150" /></label>
       </div>
-
       <div class="port">
-        <div class="port-head">
-          <h2>Port 2</h2>
-          <span class="uni">universe <span id="uniLabel2">1</span></span>
-        </div>
-        <div class="beam"><div class="beam-core" id="beam2"></div></div>
-        <div class="fields">
-          <div class="field">
-            <label for="color2">Tint</label>
-            <input type="color" id="color2" value="#145a37" />
-          </div>
-          <div class="field">
-            <label for="uni2">Universe</label>
-            <input type="number" id="uni2" min="0" max="32767" value="1" />
-          </div>
-          <div class="field">
-            <label for="px2">Pixels</label>
-            <input type="number" id="px2" min="1" max="170" value="149" />
-          </div>
-        </div>
+        <span class="swatch" id="beam2"></span>
+        <span class="port-name">Port 2</span>
+        <span class="uni">U<span id="uniLabel2">1</span></span>
+        <label class="mini" for="color2">Tint <input type="color" id="color2" value="#145a37" /></label>
+        <label class="mini" for="uni2">Universe <input type="number" id="uni2" min="0" max="32767" value="1" /></label>
+        <label class="mini" for="px2">Pixels <input type="number" id="px2" min="1" max="170" value="150" /></label>
       </div>
     </section>
 
@@ -701,20 +1139,50 @@ HTML = r"""<!DOCTYPE html>
 
 <script>
 const MODE_META = __MODE_META__;
+const MODE_GROUPS = __MODE_GROUPS__;
+const MODE_CATEGORY = __MODE_CATEGORY__;
+const MODE_LABELS = Object.fromEntries(MODE_META);
 const $ = (id) => document.getElementById(id);
+const LANE_X = 108;      // ruler/playhead offset past the lane labels
+const PPS = 8;           // pixels per second
+const DEFAULT_CLIP = 30; // seconds
+const MIN_CLIP = 5;      // resize floor (seconds)
 let currentMode = "candycane";
 let scheduleEnabled = true;
 let forceOn = false;
+let arrClips = [];
+let arrPlaying = false;
+let arrLoop = true;
+let arrPlayhead = 0;
+let arrSelected = null;
+let arrSaveTimer = null;
+let arrDrag = null;
+let arrSuppressPull = false;
 
 function buildModeRail() {
-  const rail = $("modeRail");
-  rail.innerHTML = "";
-  for (const [id, label] of MODE_META) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.dataset.mode = id;
-    btn.textContent = label;
-    rail.appendChild(btn);
+  const root = $("modeRail");
+  root.innerHTML = "";
+  for (const [group, label, modes] of MODE_GROUPS) {
+    const block = document.createElement("div");
+    block.className = "mode-group cat-" + group;
+    const title = document.createElement("h3");
+    title.textContent = label;
+    const rail = document.createElement("div");
+    rail.className = "mode-rail";
+    for (const id of modes) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.mode = id;
+      btn.textContent = MODE_LABELS[id] || id;
+      btn.draggable = true;
+      btn.addEventListener("dragstart", (e) => {
+        e.dataTransfer.setData("text/x-mode", id);
+        e.dataTransfer.effectAllowed = "copy";
+      });
+      rail.appendChild(btn);
+    }
+    block.append(title, rail);
+    root.appendChild(block);
   }
 }
 
@@ -726,8 +1194,7 @@ function rgbToHex(r, g, b) {
   return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 function paintBeam(id, hex) {
-  $(id).style.background =
-    `radial-gradient(circle at 50% 50%, ${hex} 0%, ${hex}88 35%, transparent 70%)`;
+  $(id).style.background = hex;
 }
 function setModeUI(mode) {
   currentMode = mode;
@@ -739,6 +1206,57 @@ function setModeUI(mode) {
 function setScheduleButtons() {
   $("btnSchedule").textContent = scheduleEnabled ? "Solar schedule on" : "Solar schedule off";
   $("btnForce").textContent = forceOn ? "Force on · active" : "Force on";
+}
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+function arrLength() {
+  return arrClips.reduce((m, c) => Math.max(m, c.start + c.duration), 0);
+}
+function overlaps(aStart, aDur, bStart, bDur) {
+  const aEnd = aStart + aDur;
+  const bEnd = bStart + bDur;
+  return aStart < bEnd && aEnd > bStart;
+}
+function fits(start, duration, skipId, port) {
+  return !arrClips.some(
+    (c) =>
+      c.id !== skipId &&
+      (c.port || "1") === port &&
+      overlaps(start, duration, c.start, c.duration)
+  );
+}
+function portUnderPointer(clientY) {
+  const hit = document.elementFromPoint(
+    ($("arrScroll").getBoundingClientRect().left || 0) + 140,
+    clientY
+  );
+  const row = hit && hit.closest ? hit.closest("[data-port]") : null;
+  return row ? row.dataset.port : null;
+}
+function newClipId() {
+  return "c" + Math.random().toString(36).slice(2, 9);
+}
+function scheduleArrSave() {
+  clearTimeout(arrSaveTimer);
+  arrSaveTimer = setTimeout(() => pushArrangement({}), 180);
+}
+async function pushArrangement(extraArr = {}) {
+  arrSuppressPull = true;
+  const body = {
+    arrangement: {
+      clips: arrClips,
+      loop: arrLoop,
+      ...extraArr,
+    },
+  };
+  const s = await pushState(body);
+  applyArrangementFromServer(s.arrangement || {});
+  setTimeout(() => { arrSuppressPull = false; }, 400);
+  return s;
 }
 
 async function pushState(extra = {}) {
@@ -774,7 +1292,187 @@ async function pushState(extra = {}) {
   return res.json();
 }
 
+function applyArrangementFromServer(arr) {
+  if (arrDrag) return;
+  arrClips = Array.isArray(arr.clips) ? arr.clips.map((c) => ({ ...c })) : [];
+  arrPlaying = !!arr.playing;
+  arrLoop = arr.loop !== false;
+  arrPlayhead = Number(arr.playhead || 0);
+  $("arrLoop").checked = arrLoop;
+  renderTimeline();
+}
+
+function renderTimeline() {
+  const len = Math.max(arrLength(), 60);
+  const width = Math.max(len * PPS + 80, $("arrScroll").clientWidth || 320);
+  const track = $("arrTrack");
+  track.style.width = width + "px";
+  track.style.setProperty("--pps", PPS + "px");
+
+  const ruler = $("arrRuler");
+  ruler.innerHTML = "";
+  for (let t = 0; t <= len + 1; t += 10) {
+    const mark = document.createElement("span");
+    mark.textContent = fmtTime(t);
+    mark.style.left = (LANE_X + t * PPS) + "px";
+    ruler.appendChild(mark);
+  }
+
+  const lanes = $("arrLanes");
+  lanes.innerHTML = "";
+  for (const port of ["1", "2"]) {
+    const uni = $(`uni${port}`)?.value ?? (port === "1" ? "0" : "1");
+    const row = document.createElement("div");
+    row.className = "lane-row";
+    row.dataset.port = port;
+    const label = document.createElement("div");
+    label.className = "lane-label";
+    label.innerHTML = `<strong>Universe ${uni}</strong>Port ${port}`;
+    const lane = document.createElement("div");
+    lane.className = "arrange-lane";
+    lane.dataset.port = port;
+    const mine = arrClips.filter((c) => (c.port || "1") === port);
+    if (!mine.length) {
+      const empty = document.createElement("div");
+      empty.className = "arr-empty";
+      empty.textContent = "Drop an effect";
+      lane.appendChild(empty);
+    }
+    for (const clip of mine) {
+      const el = document.createElement("div");
+      const cat = MODE_CATEGORY[clip.mode] || "classic";
+      el.className = "arr-clip cat-" + cat + (clip.id === arrSelected ? " selected" : "");
+      el.dataset.id = clip.id;
+      el.style.left = clip.start * PPS + "px";
+      el.style.width = Math.max(36, clip.duration * PPS) + "px";
+      el.title = `${MODE_LABELS[clip.mode] || clip.mode} · universe ${uni}`;
+
+      const body = document.createElement("div");
+      body.className = "clip-body";
+      const name = document.createElement("span");
+      name.className = "clip-name";
+      name.textContent = MODE_LABELS[clip.mode] || clip.mode;
+      const dur = document.createElement("span");
+      dur.className = "clip-dur";
+      dur.textContent = fmtTime(clip.duration);
+      body.append(name, dur);
+
+      const hl = document.createElement("div");
+      hl.className = "handle left";
+      const hr = document.createElement("div");
+      hr.className = "handle right";
+      el.append(hl, body, hr);
+
+      el.addEventListener("pointerdown", (e) => onClipPointerDown(e, clip, "move"));
+      hl.addEventListener("pointerdown", (e) => onClipPointerDown(e, clip, "left"));
+      hr.addEventListener("pointerdown", (e) => onClipPointerDown(e, clip, "right"));
+      el.addEventListener("dblclick", () => {
+        arrClips = arrClips.filter((c) => c.id !== clip.id);
+        if (arrSelected === clip.id) arrSelected = null;
+        renderTimeline();
+        scheduleArrSave();
+      });
+      lane.appendChild(el);
+    }
+    row.append(label, lane);
+    lanes.appendChild(row);
+  }
+
+  $("arrPlayhead").style.left = (LANE_X + arrPlayhead * PPS) + "px";
+  const clipLabel = arrClips.find(
+    (c) => arrPlayhead >= c.start && arrPlayhead < c.start + c.duration
+  );
+  const n = arrClips.length;
+  $("arrPlay").classList.toggle("is-live", arrPlaying);
+  $("arrMeta").textContent = n
+    ? (arrPlaying ? "Playing" : "Ready") +
+      (clipLabel ? ` · ${MODE_LABELS[clipLabel.mode] || clipLabel.mode}` : "") +
+      ` · ${n} clip${n === 1 ? "" : "s"}`
+    : "No clips";
+  $("arrClock").innerHTML = `${fmtTime(arrPlayhead)}<small>of ${fmtTime(arrLength())}</small>`;
+}
+
+function onClipPointerDown(e, clip, mode) {
+  e.preventDefault();
+  e.stopPropagation();
+  arrSelected = clip.id;
+  const origin = { ...clip };
+  arrDrag = {
+    id: clip.id,
+    mode,
+    origin: { ...origin, port: origin.port || "1" },
+    startX: e.clientX,
+  };
+  e.currentTarget.setPointerCapture?.(e.pointerId);
+  renderTimeline();
+}
+
+function onPointerMove(e) {
+  if (!arrDrag) return;
+  const dx = (e.clientX - arrDrag.startX) / PPS;
+  const clip = arrClips.find((c) => c.id === arrDrag.id);
+  if (!clip) return;
+  let start = arrDrag.origin.start;
+  let duration = arrDrag.origin.duration;
+  let port = arrDrag.origin.port || "1";
+  if (arrDrag.mode === "move") {
+    start = Math.max(0, arrDrag.origin.start + dx);
+    port = portUnderPointer(e.clientY) || port;
+  } else if (arrDrag.mode === "left") {
+    const end = arrDrag.origin.start + arrDrag.origin.duration;
+    start = Math.min(end - MIN_CLIP, Math.max(0, arrDrag.origin.start + dx));
+    duration = end - start;
+  } else if (arrDrag.mode === "right") {
+    duration = Math.max(MIN_CLIP, arrDrag.origin.duration + dx);
+  }
+  if (fits(start, duration, clip.id, port)) {
+    clip.start = start;
+    clip.duration = duration;
+    clip.port = port;
+    renderTimeline();
+  }
+}
+
+function onPointerUp() {
+  if (!arrDrag) return;
+  arrDrag = null;
+  renderTimeline();
+  scheduleArrSave();
+}
+
+function dropModeAt(mode, clientX, clientY) {
+  const scroll = $("arrScroll");
+  const rect = scroll.getBoundingClientRect();
+  const x = clientX - rect.left + scroll.scrollLeft - LANE_X;
+  let start = Math.max(0, x / PPS);
+  const port = portUnderPointer(clientY) || "1";
+  let duration = DEFAULT_CLIP;
+  if (!fits(start, duration, null, port)) {
+    const ordered = arrClips
+      .filter((c) => (c.port || "1") === port)
+      .sort((a, b) => a.start - b.start);
+    for (const c of ordered) {
+      if (overlaps(start, duration, c.start, c.duration)) {
+        start = c.start + c.duration;
+      }
+    }
+    if (!fits(start, duration, null, port)) return;
+  }
+  arrClips.push({
+    id: newClipId(),
+    mode,
+    port,
+    start,
+    duration,
+  });
+  arrClips.sort((a, b) => a.start - b.start);
+  arrSelected = arrClips[arrClips.length - 1].id;
+  renderTimeline();
+  scheduleArrSave();
+}
+
 async function pullState() {
+  if (arrSuppressPull || arrDrag) return null;
   const res = await fetch("/api/state");
   const s = await res.json();
   $("ip").value = s.target_ip;
@@ -803,7 +1501,8 @@ async function pullState() {
   } else if (gated) {
     $("statusText").textContent = "solar off (daytime)";
   } else if (s.last_send_ok) {
-    $("statusText").textContent = s.force_on ? "Art-Net live · forced" : "Art-Net live";
+    const show = s.arrangement && s.arrangement.playing ? " · show" : "";
+    $("statusText").textContent = (s.force_on ? "Art-Net live · forced" : "Art-Net live") + show;
   } else {
     $("statusText").textContent = `send error: ${s.last_error || "?"}`;
   }
@@ -817,6 +1516,7 @@ async function pullState() {
       ? `on until ${s.schedule_off || "?"}`
       : `off until ${s.schedule_on || "?"}`;
   }
+  if (s.arrangement) applyArrangementFromServer(s.arrangement);
   return s;
 }
 
@@ -826,6 +1526,7 @@ function bind() {
     btn.addEventListener("click", async () => {
       setModeUI(btn.dataset.mode);
       await pushState({ mode: btn.dataset.mode });
+      await pullState();
     });
   });
 
@@ -846,8 +1547,8 @@ function bind() {
     $("color2").value = "#000000";
     paintBeam("beam1", "#000000");
     paintBeam("beam2", "#000000");
-    // hard_blackout also clears orphan Art-Net universes the LeDMX may still be holding
     await pushState({ mode: "solid", hard_blackout: true });
+    await pullState();
   };
   $("btnWhite").onclick = async () => {
     setModeUI("solid");
@@ -856,6 +1557,7 @@ function bind() {
     paintBeam("beam1", "#ffffff");
     paintBeam("beam2", "#ffffff");
     await pushState({ mode: "solid" });
+    await pullState();
   };
   $("btnIdentify").onclick = async () => {
     setModeUI("solid");
@@ -864,6 +1566,7 @@ function bind() {
     paintBeam("beam1", "#ff0000");
     paintBeam("beam2", "#00ff00");
     await pushState({ mode: "solid" });
+    await pullState();
   };
   $("btnSchedule").onclick = async () => {
     scheduleEnabled = !scheduleEnabled;
@@ -879,11 +1582,53 @@ function bind() {
     await pushState({ force_on: forceOn, schedule_enabled: scheduleEnabled, streaming: true });
     await pullState();
   };
+
+  const scroll = $("arrScroll");
+  scroll.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    scroll.classList.add("drag-over");
+  });
+  scroll.addEventListener("dragleave", () => scroll.classList.remove("drag-over"));
+  scroll.addEventListener("drop", (e) => {
+    e.preventDefault();
+    scroll.classList.remove("drag-over");
+    const mode = e.dataTransfer.getData("text/x-mode");
+    if (mode) dropModeAt(mode, e.clientX, e.clientY);
+  });
+
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerUp);
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Delete" && e.key !== "Backspace") return;
+    if (!arrSelected) return;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    e.preventDefault();
+    arrClips = arrClips.filter((c) => c.id !== arrSelected);
+    arrSelected = null;
+    renderTimeline();
+    scheduleArrSave();
+  });
+
+  $("arrPlay").onclick = async () => {
+    await pushArrangement({ action: "play", clips: arrClips, loop: arrLoop });
+  };
+  $("arrPause").onclick = async () => {
+    await pushArrangement({ action: "pause", clips: arrClips, loop: arrLoop });
+  };
+  $("arrStop").onclick = async () => {
+    await pushArrangement({ action: "stop", clips: arrClips, loop: arrLoop });
+  };
+  $("arrLoop").onchange = async () => {
+    arrLoop = $("arrLoop").checked;
+    await pushArrangement({ loop: arrLoop, clips: arrClips });
+  };
 }
 
 bind();
 pullState();
-setInterval(pullState, 2500);
+setInterval(pullState, 1000);
+window.addEventListener("resize", renderTimeline);
 </script>
 </body>
 </html>
@@ -918,11 +1663,20 @@ class Handler(BaseHTTPRequestHandler):
                 "__MODE_META__",
                 json.dumps([[m, label] for m, label in MODE_META]),
             )
+            page = page.replace(
+                "__MODE_GROUPS__",
+                json.dumps(
+                    [[gid, label, list(modes)] for gid, label, modes in MODE_GROUPS]
+                ),
+            )
+            page = page.replace("__MODE_CATEGORY__", json.dumps(MODE_CATEGORY))
             self._html(page)
             return
         if path == "/api/state":
             with _state_lock:
-                self._json(200, dict(_state))
+                snap = dict(_state)
+                snap["arrangement"] = _arrangement_public(_state["arrangement"])
+            self._json(200, snap)
             return
         self._json(404, {"error": "not found"})
 
@@ -950,6 +1704,11 @@ class Handler(BaseHTTPRequestHandler):
                 mode = str(body["mode"]).lower()
                 if mode in MODES:
                     _state["mode"] = mode
+                    # Manual mode selection pauses arrangement playback,
+                    # unless this POST is also driving the arrangement (Play/save).
+                    arr_in_body = "arrangement" in body or "arrangement_action" in body
+                    if _state["arrangement"].get("playing") and not arr_in_body:
+                        _pause_arrangement_locked(_state["arrangement"])
             if "speed" in body:
                 _state["speed"] = max(0.1, min(3.0, float(body["speed"])))
             if "streaming" in body:
@@ -961,6 +1720,8 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("hard_blackout"):
                 # ~1s of black on unused universes 0–3 (LeDMX holds last frame otherwise)
                 _fx["hard_blackout_frames"] = max(_fx["hard_blackout_frames"], REFRESH_HZ)
+                if _state["arrangement"].get("playing"):
+                    _pause_arrangement_locked(_state["arrangement"])
             if "ports" in body and isinstance(body["ports"], dict):
                 for key, val in body["ports"].items():
                     if key not in _state["ports"] or not isinstance(val, dict):
@@ -976,8 +1737,11 @@ class Handler(BaseHTTPRequestHandler):
                     port["b"] = max(0, min(255, port["b"]))
                     if "pixels" in port:
                         port["pixels"] = max(1, min(170, int(port["pixels"])))
-            snapshot = dict(_state)
-        self._json(200, snapshot)
+            if "arrangement" in body or "arrangement_action" in body:
+                _apply_arrangement_body(body)
+            snap = dict(_state)
+            snap["arrangement"] = _arrangement_public(_state["arrangement"])
+        self._json(200, snap)
 
 
 def main() -> None:
