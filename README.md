@@ -69,12 +69,23 @@ XMAS_LED_URL = "http://127.0.0.1:8069"
 
 Tools: `get_show_state`, `list_effects`, `set_effect`, `set_port`, `set_stage`, `control_show`, `place_clip`, `remove_clip`, `get_music_state`, `validate_arrangement`, `activate_music_show`, `set_music_mode`, `set_sync_offset`. Setting a mode pauses the arrangement. Changing a port or speed alone leaves it playing.
 
-## Tests
+## Development checks
+
+Run the tests with Python 3.10 or newer.
 
 ```bash
 python3 -m unittest discover -s tests
 ```
 
+Use Ruff for Python linting and formatting and ShellCheck for the Pi installer. These tools are optional for running the lights.
+
+```bash
+uvx ruff check .
+uvx ruff format --check .
+shellcheck pi/install.sh
+```
+
+Run `uvx ruff format .` to apply the formatting rules in `ruff.toml`.
 
 ## License
 

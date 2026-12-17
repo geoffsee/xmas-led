@@ -10,20 +10,19 @@ from pathlib import Path
 
 from effects import MODE_CATEGORY, MODES, fresh_fx, render_effect
 from music.adapt import from_song_analysis
-from music.breaks import is_break_title, song_ended
-from music.tempo import TempoTracker, pulse_ratio
-from music.auto import adopt_station_track, duration_seconds, template_analysis
 from music.analyze import analyze_wav
+from music.auto import adopt_station_track, duration_seconds, template_analysis
+from music.breaks import is_break_title, song_ended
 from music.catalog import Catalog
 from music.clock import resolve_playhead
 from music.compile import compile_analysis, validate_program
 from music.contract import normalize_analysis
 from music.director import classify, effect_for, tick_supervisor
-from music.midi import MidiLibrary, analysis_from_midi, compact_title, title_forms
-from music.scorepaint import paint_notes
 from music.follow import features_from_pcm, follow_pcm, pcm_rms
 from music.identify import match_show, note_now_playing, slew, title_key
+from music.midi import MidiLibrary, analysis_from_midi, compact_title, title_forms
 from music.nowplaying import StreamClock, parse_history, parse_icy
+from music.scorepaint import paint_notes
 from music.show import (
     MusicError,
     activate_show,
@@ -35,6 +34,7 @@ from music.show import (
     seek_transport,
 )
 from music.source import BREEZE, ffmpeg_pcm_command
+from music.tempo import TempoTracker, pulse_ratio
 
 
 def _arrangement() -> dict:
@@ -373,7 +373,7 @@ class SourceTests(unittest.TestCase):
         old = parse_icy(b"""StreamTitle='Andy Williams - text="Happy Holiday" song_spot="M" TPID="7" length="00:02:34" ';""")
         self.assertEqual(old["artist"], "Andy Williams")
         self.assertEqual(old["duration"], 154)
-        history = dict(track_id="7", elapsed=101)
+        history = {"track_id": "7", "elapsed": 101}
         self.assertTrue(clock.observe(old, 100, history))
         self.assertEqual(clock.current(102)["elapsed"], 72)
         self.assertFalse(clock.observe(None, 104))
@@ -388,8 +388,8 @@ class SourceTests(unittest.TestCase):
         self.assertIsNone(clock.current(130))
         self.assertIsNone(parse_icy(b"garbage"))
         extra = parse_icy(b'''StreamTitle='title="This Christmas",artist="CHRISTINA AGUILERA",url="song_spot="F" TPID="10470421" length="00:03:59""';''')
-        self.assertEqual(extra, dict(title="This Christmas", artist="CHRISTINA AGUILERA",
-                                     track_id="10470421", duration=239))
+        self.assertEqual(extra, {"title": "This Christmas", "artist": "CHRISTINA AGUILERA",
+                                     "track_id": "10470421", "duration": 239})
 
     def test_track_history_names_the_song_without_aligning_the_clock(self):
         track = parse_history(
@@ -484,7 +484,7 @@ class SourceTests(unittest.TestCase):
         music = dict(fresh_music(), autonomous=True, source_kind="stream")
         arr = _arrangement()
         arr["clock"]["sync_offset"] = -3.0
-        track = dict(title="Song", track_id="9", duration=200, elapsed=30)
+        track = {"title": "Song", "track_id": "9", "duration": 200, "elapsed": 30}
         adopt_station_track(music, arr, track, None, 10.0, MODES)
         clips = arr["clips"]
         self.assertAlmostEqual(resolve_playhead(arr, 10), 27)
@@ -493,7 +493,7 @@ class SourceTests(unittest.TestCase):
             self.assertFalse(adopt_station_track(music, arr, track, None, now, MODES))
             self.assertAlmostEqual(resolve_playhead(arr, now), expected)
             self.assertIs(arr["clips"], clips)
-        apply_music_action(arr, music, dict(action="set_offset", seconds=2), 16, MODES)
+        apply_music_action(arr, music, {"action": "set_offset", "seconds": 2}, 16, MODES)
         self.assertAlmostEqual(resolve_playhead(arr, 16), 38)
         adopt_station_track(music, arr, dict(track, elapsed=38), None, 18, MODES)
         self.assertAlmostEqual(resolve_playhead(arr, 18), 40)
@@ -501,7 +501,7 @@ class SourceTests(unittest.TestCase):
     def test_station_correction_skips_invalid_samples_and_other_clocks(self):
         music = dict(fresh_music(), autonomous=True)
         arr = _arrangement()
-        track = dict(title="Song", track_id="9", duration=200, elapsed=30)
+        track = {"title": "Song", "track_id": "9", "duration": 200, "elapsed": 30}
         adopt_station_track(music, arr, track, None, 10, MODES)
         for sample in (None, "bad", -1, float("nan")):
             adopt_station_track(music, arr, dict(track, elapsed=sample), None, 12, MODES)

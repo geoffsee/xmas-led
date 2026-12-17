@@ -6,6 +6,7 @@ clip minimum, and the timeline editor does not have to place them by hand.
 
 from __future__ import annotations
 
+import itertools
 from typing import Any
 
 MIN_ACCENT = 0.05
@@ -71,7 +72,7 @@ def validate_events(events: list[dict[str, Any]]) -> list[str]:
             for event in events
             if event.get("port") in (port, "both")
         )
-        for earlier, later in zip(starts, starts[1:]):
+        for earlier, later in itertools.pairwise(starts):
             if later - earlier < MIN_GAP:
                 errors.append(f"accents on port {port} are closer than {MIN_GAP:.2f}s")
                 break

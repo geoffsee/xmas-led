@@ -23,8 +23,6 @@ def build_sacn(universe: int, data: bytes, sequence: int) -> bytes:
     """Build a full E1.31 Data Packet (Root + Framing + DMP)."""
     dmx = bytes([0]) + data  # start code 0 + slots
     property_value_count = len(dmx)
-    # DMP PDU length field includes itself from flags/length onward
-    dmp_pdu_len = 10 + property_value_count  # 0x02 + length(2 already in flags) wait:
     # DMP layer: Flags+Length(2) + Vector(1) + AddrType(1) + FirstPropAddr(2)
     #            + AddrInc(2) + PropValCnt(2) + startcode+data
     dmp_length = 11 + property_value_count  # bytes from Flags through end

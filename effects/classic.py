@@ -5,7 +5,16 @@ from __future__ import annotations
 import colorsys
 import math
 
-from effects.helpers import Rgb, candy_bands, clamp_rgb, hsv, lerp_rgb, scale, smoothstep, RED, WHITE
+from effects.helpers import (
+    RED,
+    WHITE,
+    Rgb,
+    candy_bands,
+    clamp_rgb,
+    hsv,
+    scale,
+    smoothstep,
+)
 
 
 def solid(n, tt, s, port_idx, solid_rgb, fx, rng):

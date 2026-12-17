@@ -9,6 +9,7 @@ when no chorus or verse contrast is found.
 
 from __future__ import annotations
 
+import itertools
 import math
 import struct
 import wave
@@ -75,13 +76,16 @@ def analyze_wav(path: str | Path, *, title: str = "", artist: str = "") -> dict:
     onsets: list[float] = []
     previous = 0.0
     for when, level in envelopes:
-        if level >= threshold and level > previous * 1.45:
-            if not onsets or when - onsets[-1] >= 0.12:
-                onsets.append(round(when, 4))
+        if (
+            level >= threshold
+            and level > previous * 1.45
+            and (not onsets or when - onsets[-1] >= 0.12)
+        ):
+            onsets.append(round(when, 4))
         previous = level
     intervals = [
         later - earlier
-        for earlier, later in zip(onsets, onsets[1:])
+        for earlier, later in itertools.pairwise(onsets)
         if 0.2 <= later - earlier <= 2.0
     ]
     bpm = None

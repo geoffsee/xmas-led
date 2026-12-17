@@ -82,7 +82,6 @@ def sun_times(
     ha = _acos(cos_ha)  # degrees
 
     # Solar noon in minutes from UTC midnight, then +/- hour angle
-    lng_hour = longitude / 15.0
     solar_noon_utc_min = 720 - 4 * longitude - eq_time
 
     rise_utc_min = solar_noon_utc_min - ha * 4.0

@@ -13,8 +13,9 @@ import subprocess
 import threading
 import time
 import wave
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from music.source import ffmpeg_pcm_command
 from music.tempo import TempoTracker

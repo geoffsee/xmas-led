@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import signal
@@ -264,12 +265,10 @@ def main() -> int:
                     next_frame = time.perf_counter()
             else:
                 # Idle day: keep a slow black heartbeat so a reboot mid-day clears pixels
-                try:
+                with contextlib.suppress(OSError):
                     send_frame(
                         sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order
                     )
-                except OSError:
-                    pass
                 next_frame = time.perf_counter() + 1.0
                 time.sleep(1.0)
     finally:

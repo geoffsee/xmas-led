@@ -7,6 +7,7 @@ onsets are required before a number is published.
 
 from __future__ import annotations
 
+import itertools
 import math
 import struct
 
@@ -61,7 +62,7 @@ def estimate_bpm(onsets: list[float]) -> tuple[float | None, float]:
     if len(onsets) < 6:
         return None, 0.0
     folded: list[float] = []
-    for earlier, later in zip(onsets, onsets[1:]):
+    for earlier, later in itertools.pairwise(onsets):
         gap = later - earlier
         if gap < 0.22 or gap > 2.2:
             continue

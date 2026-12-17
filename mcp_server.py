@@ -312,7 +312,7 @@ def place_clip(client: ShowClient, args: dict[str, Any]) -> dict[str, Any]:
         "start": start,
         "duration": duration,
     }
-    updated = normalize_clips(clips + [clip], allowed_modes=MODES)
+    updated = normalize_clips([*clips, clip], allowed_modes=MODES)
     show = public_show(client.post_state({"arrangement": {"clips": updated}}))
     return {"ok": True, "clip": clip, "show": show}
 

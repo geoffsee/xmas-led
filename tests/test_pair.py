@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from effects.pair import RENDERERS
-from tests.support import N, SOLID, assert_valid_frame, frame, mean_brightness
+from tests.support import SOLID, N, assert_valid_frame, frame, mean_brightness
 
 
 class PairContractTests(unittest.TestCase):

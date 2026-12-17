@@ -71,7 +71,7 @@ def parse_icy(block: bytes) -> dict[str, Any] | None:
         title = fields["title"].strip()
         artist = fields["artist"].strip()
     elif kind != "M":
-        return dict(title="Station ID", artist="", track_id="break", duration=None)
+        return {"title": "Station ID", "artist": "", "track_id": "break", "duration": None}
     if not title:
         return None
     duration = None
@@ -82,7 +82,7 @@ def parse_icy(block: bytes) -> dict[str, Any] | None:
     track_id = fields.get("TPID")
     if not track_id or track_id == "0":
         track_id = fields.get("spEventID") or f"{artist}|{title}"
-    return dict(title=title, artist=artist, track_id=track_id, duration=duration)
+    return {"title": title, "artist": artist, "track_id": track_id, "duration": duration}
 
 
 def stream_tags(url: str):

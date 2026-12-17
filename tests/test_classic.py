@@ -6,8 +6,8 @@ import unittest
 
 from effects.classic import RENDERERS
 from tests.support import (
-    N,
     SOLID,
+    N,
     assert_valid_frame,
     brightest_index,
     frame,
@@ -90,8 +90,9 @@ class ClassicBehaviorTests(unittest.TestCase):
 
     def test_sparkle_spawns_with_seeded_rng(self):
         # seed 0 should eventually light something above dim base across frames
-        from effects import fresh_fx, render_effect
         import random
+
+        from effects import fresh_fx, render_effect
 
         fx = fresh_fx()
         rng = random.Random(1)
@@ -107,8 +108,9 @@ class ClassicBehaviorTests(unittest.TestCase):
         self.assertEqual(frame("twinkle", t=1.0, seed=9), frame("twinkle", t=1.0, seed=99))
 
     def test_snow_can_spawn_flakes(self):
-        from effects import fresh_fx, render_effect
         import random
+
+        from effects import fresh_fx, render_effect
 
         fx = fresh_fx()
         rng = random.Random(3)
@@ -127,8 +129,9 @@ class ClassicBehaviorTests(unittest.TestCase):
         self.assertTrue(all(i % 3 == 0 for i in lit))
 
     def test_meteor_scratch_advances(self):
-        from effects import fresh_fx, render_effect
         import random
+
+        from effects import fresh_fx, render_effect
 
         fx = fresh_fx()
         rng = random.Random(7)

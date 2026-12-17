@@ -3,7 +3,17 @@
 from __future__ import annotations
 
 from effects.atmosphere import frostbloom, snowlock
-from effects.helpers import GOLD, RED, WHITE, candy_bands, lerp_rgb, ring_at, scale, show_phase, smoothstep
+from effects.helpers import (
+    GOLD,
+    RED,
+    WHITE,
+    candy_bands,
+    lerp_rgb,
+    ring_at,
+    scale,
+    show_phase,
+    smoothstep,
+)
 from effects.pair import palettelock
 
 

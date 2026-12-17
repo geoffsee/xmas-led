@@ -4,8 +4,18 @@ from __future__ import annotations
 
 import unittest
 
-from effects import MODE_LABELS, MODE_META, MODES, RENDERERS, render_effect
-from effects import atmosphere, classic, helix, pair, shows
+from effects import (
+    MODE_LABELS,
+    MODE_META,
+    MODES,
+    RENDERERS,
+    atmosphere,
+    classic,
+    helix,
+    pair,
+    render_effect,
+    shows,
+)
 from tests.support import assert_valid_frame, frame
 
 

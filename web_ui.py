@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import socket
@@ -23,27 +24,27 @@ from arrangement import (
 )
 from effects import MODE_CATEGORY, MODE_GROUPS, MODE_META, MODES, fresh_fx, render_effect
 from music.auto import adopt_station_track
-from music.clock import fresh_clock, resolve_playhead
 from music.catalog import Catalog
+from music.clock import fresh_clock, resolve_playhead
 from music.director import tick_supervisor
 from music.follow import FOLLOWER
 from music.midi import MidiLibrary
-from music.scorepaint import paint_notes
 from music.nowplaying import StreamClock, estimate_stream_time, fetch_current, stream_tags
-from music.source import BREEZE
+from music.scorepaint import paint_notes
 from music.show import (
     MusicError,
     apply_music_action,
     fresh_music,
     note_manual_control,
-    prepare_activation,
     pause_transport,
     play_transport,
     ports_for_frame,
+    prepare_activation,
     public_music,
     saved_clock_fields,
     stop_transport,
 )
+from music.source import BREEZE
 from sun import lighting_window
 
 TARGET_IP = "192.168.1.50"
@@ -388,18 +389,14 @@ def _apply_arrangement_body(body: dict) -> None:
             want = bool(src["playing"])
             if want and not arr["playing"] and arr["clips"]:
                 if "offset" in src:
-                    try:
+                    with contextlib.suppress(TypeError, ValueError):
                         arr["offset"] = max(0.0, float(src["offset"]))
-                    except (TypeError, ValueError):
-                        pass
                 play_transport(arr, time.perf_counter())
             elif not want and arr["playing"]:
                 _pause_arrangement_locked(arr)
         elif "offset" in src and not arr["playing"]:
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 arr["offset"] = max(0.0, float(src["offset"]))
-            except (TypeError, ValueError):
-                pass
 
 
 
@@ -464,21 +461,25 @@ def artnet_loop() -> None:
                 music = _state["music"]
                 ph = _arrangement_playhead(arr)
                 looping = bool(arr.get("loop", True))
-                if arr.get("playing") and arr.get("clips") and not looping:
-                    if ph >= arrangement_length(arr["clips"]):
-                        _pause_arrangement_locked(arr)
-                        arr["offset"] = arrangement_length(arr["clips"])
-                        if (
-                            music.get("autonomous")
-                            and not music.get("manual_hold")
-                            and str((arr.get("clock") or {}).get("source") or "") == "external"
-                        ):
-                            music["finished"] = True
-                            music["on_break"] = bool(music.get("station_show"))
-                            music["operating_mode"] = "choreographed" if music.get("station_show") else "ambient"
-                            music["override_mode"] = "candycane"
-                            music["override_speed"] = 0.4 if music.get("station_show") else 0.6
-                            music["suspended"] = False
+                if (
+                    arr.get("playing")
+                    and arr.get("clips")
+                    and not looping
+                    and ph >= arrangement_length(arr["clips"])
+                ):
+                    _pause_arrangement_locked(arr)
+                    arr["offset"] = arrangement_length(arr["clips"])
+                    if (
+                        music.get("autonomous")
+                        and not music.get("manual_hold")
+                        and str((arr.get("clock") or {}).get("source") or "") == "external"
+                    ):
+                        music["finished"] = True
+                        music["on_break"] = bool(music.get("station_show"))
+                        music["operating_mode"] = "choreographed" if music.get("station_show") else "ambient"
+                        music["override_mode"] = "candycane"
+                        music["override_speed"] = 0.4 if music.get("station_show") else 0.6
+                        music["suspended"] = False
                 use_override = (
                     bool(music.get("override_mode"))
                     and bool(music.get("autonomous"))
@@ -1497,7 +1498,6 @@ const LANE_X = 108;      // ruler/playhead offset past the lane labels
 const PPS = 8;           // pixels per second
 const DEFAULT_CLIP = 30; // seconds
 const MIN_CLIP = 5;      // resize floor (seconds)
-let currentMode = "candycane";
 let scheduleEnabled = true;
 let forceOn = false;
 let arrClips = [];
@@ -1548,7 +1548,6 @@ function paintBeam(id, hex) {
   $(id).style.background = hex;
 }
 function setModeUI(mode) {
-  currentMode = mode;
   document.querySelectorAll("#modeRail button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.mode === mode);
   });
@@ -2201,7 +2200,7 @@ async function postMusic(music) {
     body: JSON.stringify({ music }),
   });
   let payload = {};
-  try { payload = await res.json(); } catch (err) { payload = {}; }
+  try { payload = await res.json(); } catch { payload = {}; }
   if (!res.ok) {
     $("musicNote").textContent = payload.error || "music request failed";
     return;

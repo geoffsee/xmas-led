@@ -55,7 +55,7 @@ def send_and_listen_poll(sock: socket.socket, timeout: float = 1.5) -> None:
     while time.time() < deadline:
         try:
             data, addr = sock.recvfrom(2048)
-        except socket.timeout:
+        except TimeoutError:
             break
         replies += 1
         opcode = struct.unpack_from("<H", data, 8)[0] if len(data) >= 10 else None

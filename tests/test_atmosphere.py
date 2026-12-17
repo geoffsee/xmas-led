@@ -7,7 +7,7 @@ import unittest
 
 from effects import fresh_fx, render_effect
 from effects.atmosphere import RENDERERS
-from tests.support import N, SOLID, assert_valid_frame, frame, mean_brightness
+from tests.support import SOLID, N, assert_valid_frame, frame, mean_brightness
 
 
 class AtmosphereContractTests(unittest.TestCase):
@@ -58,8 +58,8 @@ class AtmosphereBehaviorTests(unittest.TestCase):
         fx = fresh_fx()
         # drive enough time for a shared bucket spawn
         for t in [i * 0.2 for i in range(20)]:
-            a = render_effect("snowlock", N, t, 1.0, 0, SOLID, fx=fx, rng=random.Random(0))
-            b = render_effect("snowlock", N, t, 1.0, 1, SOLID, fx=fx, rng=random.Random(0))
+            render_effect("snowlock", N, t, 1.0, 0, SOLID, fx=fx, rng=random.Random(0))
+            render_effect("snowlock", N, t, 1.0, 1, SOLID, fx=fx, rng=random.Random(0))
         # flake counts tagged per port should be paired
         ports = {0: 0, 1: 0}
         for fl in fx["flakes"]:

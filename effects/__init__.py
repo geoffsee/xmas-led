@@ -10,7 +10,7 @@ Each mode returns a list of (r, g, b) of length ``n``. Pair modes use
 from __future__ import annotations
 
 import random
-from typing import Callable
+from collections.abc import Callable
 
 from effects import atmosphere, classic, helix, pair, shows
 from effects.helpers import Rgb, fresh_fx
@@ -135,9 +135,9 @@ def render_effect(
 
 
 __all__ = [
+    "MODES",
     "MODE_LABELS",
     "MODE_META",
-    "MODES",
     "RENDERERS",
     "fresh_fx",
     "render_effect",
