@@ -186,6 +186,22 @@ def _using_breeze() -> bool:
     return music.get("source_kind") == "stream" and music.get("source_label") == BREEZE["stream"]
 
 
+def _follow_stream_once(history):
+    connected = time.perf_counter()
+    with contextlib.closing(stream_tags(BREEZE["stream"])) as tags:
+        for tag in tags:
+            with _state_lock:
+                if not _using_breeze():
+                    return
+                now = time.perf_counter()
+                if _stream_clock.observe(tag, now, history):
+                    _station_wakeup.set()
+                if _stream_clock.needs_reconnect(now, connected):
+                    _station_wakeup.set()
+                    print("Refreshing stale station metadata connection", flush=True)
+                    return
+
+
 def _watch_stream_tags() -> None:
     """Follow the station audio independently of the delayed history endpoint."""
     global _stream_clock
@@ -202,38 +218,35 @@ def _watch_stream_tags() -> None:
         except Exception:
             history = None
         try:
-            for tag in stream_tags(BREEZE["stream"]):
-                with _state_lock:
-                    if not _using_breeze():
-                        break
-                    if _stream_clock.observe(tag, time.perf_counter(), history):
-                        _station_wakeup.set()
-        except (OSError, EOFError, ValueError) as exc:
+            _follow_stream_once(history)
+        except Exception as exc:
+            # Keep the worker alive across truncated HTTP responses and parser errors.
             print(f"Station stream metadata unavailable: {exc}", flush=True)
             time.sleep(3)
 
 
 def _refresh_now_playing() -> None:
     with _state_lock:
-        track = _stream_clock.current(time.perf_counter()) if _using_breeze() else None
-    if not track:
+        live = _stream_clock.current(time.perf_counter()) if _using_breeze() else None
+    track = None
+    error = ""
+    if not live:
         try:
-            track = fetch_current()
+            track = fetch_current(timeout=2)
         except Exception as exc:
-            with _state_lock:
-                _state["music"]["meta_error"] = str(exc)
-            return
+            error = str(exc)
     with _state_lock:
         if _state["music"].get("source_kind") != "stream":
             return
         if _using_breeze():
             # A tag may have arrived while the slower history request ran.
             live = _stream_clock.current(time.perf_counter())
-            if live:
-                track = live
-            elif track:
-                track = estimate_stream_time(track)
-        if not track:
+            track = live or (estimate_stream_time(track) if track else None)
+            if not track:
+                error = error or "Waiting for fresh station metadata"
+                track = {"title": "Station ID", "artist": "", "track_id": "waiting"}
+        elif not track:
+            _state["music"]["meta_error"] = error
             return
         changed = adopt_station_track(
             _state["music"],
@@ -246,6 +259,8 @@ def _refresh_now_playing() -> None:
         )
         if changed:
             _beat.reset()
+        if track["track_id"] == "waiting":
+            _state["music"]["meta_error"] = error
         snapshot = dict(_state["music"])
         breeze = _using_breeze()
     if breeze:

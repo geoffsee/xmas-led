@@ -1,0 +1,104 @@
+"""Exercise the station workers offline with a simulated ICY connection."""
+
+import unittest
+from unittest.mock import patch
+
+import web_ui
+from music.nowplaying import StreamClock, estimate_stream_time, parse_icy
+from music.show import fresh_music
+from music.source import BREEZE
+from tests.test_music import _arrangement
+
+
+class StationTests(unittest.TestCase):
+    def setUp(self):
+        self.clock = StreamClock()
+        self.song = {
+            "title": "Feliz Navidad",
+            "artist": "José Feliciano",
+            "track_id": "7",
+            "duration": 182,
+        }
+        self.history = dict(self.song, elapsed=756)
+        self.music = dict(
+            fresh_music(), autonomous=True, source_kind="stream", source_label=BREEZE["stream"]
+        )
+        self.timeline = _arrangement()
+        state = {"music": self.music, "arrangement": self.timeline}
+        for name, value in [
+            ("_state", state),
+            ("_stream_clock", self.clock),
+            ("_SHOW_CATALOG", None),
+            ("_MIDI_LIBRARY", None),
+        ]:
+            self.enter_patch(patch.object(web_ui, name, value))
+        for name in ("_rotation", "_beat", "_station_wakeup"):
+            self.enter_patch(patch.object(web_ui, name))
+        self.fetch = self.enter_patch(
+            patch.object(web_ui, "fetch_current", return_value=self.history)
+        )
+
+    def enter_patch(self, mock):
+        self.addCleanup(mock.stop)
+        return mock.start()
+
+    def test_stale_stream_closes_then_new_tag_resumes_show(self):
+        self.clock.observe(self.song, 0)
+
+        def stalled():
+            yield None
+            yield self.song
+            self.fail("Expired duplicate kept the connection alive")
+
+        with (
+            patch.object(web_ui, "stream_tags", return_value=stalled()),
+            patch.object(web_ui.time, "perf_counter", side_effect=[0, 180, 191]),
+        ):
+            web_ui._follow_stream_once(self.history)
+        with patch.object(web_ui.time, "perf_counter", return_value=192):
+            web_ui._refresh_now_playing()
+        self.assertTrue(self.music["on_break"])
+        self.assertTrue(self.music["meta_error"])
+        self.assertIsNone(self.music["station_elapsed"])
+        fresh = dict(self.song, track_id="8", title="White Christmas")
+
+        def restored():
+            yield parse_icy(b'song_spot="T"')
+            yield fresh
+
+        with (
+            patch.object(web_ui, "stream_tags", return_value=restored()),
+            patch.object(web_ui.time, "perf_counter", return_value=194),
+        ):
+            web_ui._follow_stream_once(self.history)
+            web_ui._refresh_now_playing()
+        self.assertEqual(self.music["title"], fresh["title"])
+        self.assertFalse(self.music["on_break"])
+        self.assertFalse(self.music["meta_error"])
+        self.assertTrue(self.timeline["playing"])
+
+    def test_stuck_break_and_empty_connection_are_retried(self):
+        self.clock.observe(None, 16)
+        self.assertTrue(self.clock.needs_reconnect(16, 0))
+        tag = parse_icy(b'title="XMASRECAP",artist="null",url="song_spot="F"')
+        self.assertEqual(tag["track_id"], "break")
+        self.clock.observe(tag, 17)
+        self.clock.observe(tag, 35)
+        self.assertTrue(self.clock.needs_reconnect(35, 16))
+        self.assertFalse(self.clock.needs_reconnect(36, 35))
+
+    def test_expired_history_cannot_seed_a_new_play(self):
+        for age in (None, float("inf"), 756):
+            self.assertIsNone(estimate_stream_time(dict(self.history, elapsed=age)))
+        self.clock.observe(self.song, 5, self.history)
+        self.assertEqual(self.clock.current(6)["elapsed"], 1)
+        self.clock.observe(None, 18)
+        self.assertFalse(self.clock.needs_reconnect(19, 0))
+
+    def test_history_failure_does_not_override_manual_control(self):
+        self.music["manual_hold"] = True
+        self.fetch.side_effect = TimeoutError("offline")
+        web_ui._refresh_now_playing()
+        self.assertEqual(self.music["meta_error"], "offline")
+        self.assertFalse(self.music["on_break"])
+        self.assertTrue(self.music["manual_hold"])

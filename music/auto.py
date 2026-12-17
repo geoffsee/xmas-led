@@ -95,6 +95,7 @@ def _position(track: dict[str, Any], duration: float) -> float | None:
 def _enter_break(music: dict[str, Any], arrangement: dict[str, Any], now: float) -> None:
     """Stop the chart and hold a slow cane until the next song."""
     music["on_break"] = True
+    music["score_file"] = ""
     music["finished"] = True
     music["operating_mode"] = "choreographed"
     music["override_mode"] = "candycane"

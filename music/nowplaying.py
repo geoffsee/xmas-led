@@ -8,6 +8,7 @@ or when stream metadata is unavailable.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 import urllib.request
@@ -69,7 +70,11 @@ def parse_icy(block: bytes) -> dict[str, Any] | None:
         return None
     title = fields.get("text", "").strip()
     artist = text.partition("StreamTitle='")[2].partition(' - text="')[0].strip()
-    if kind == "F" and fields.get("title") and fields.get("artist"):
+    if (
+        kind == "F"
+        and fields.get("title")
+        and fields.get("artist", "").strip().lower() not in ("", "null")
+    ):
         title = fields["title"].strip()
         artist = fields["artist"].strip()
     elif kind != "M":
@@ -108,13 +113,25 @@ def stream_tags(url: str):
             yield parse_icy(block) if block else None
 
 
+def _expired(track, elapsed):
+    duration = track.get("duration") or 210
+    if duration > 2000:
+        duration /= 1000
+    if not 1 <= duration <= 600:
+        duration = 210
+    return elapsed > duration + 8
+
+
 def estimate_stream_time(history):
     # The station wall clock led the stream by ~31s in a measured transition.
     # Only use this estimate when the actual transition was missed.
     elapsed = history.get("elapsed")
-    if elapsed is None:
-        return history
-    return dict(history, elapsed=max(0.0, float(elapsed) - 31.0))
+    if elapsed is None or not math.isfinite(elapsed):
+        return None
+    elapsed = max(0.0, elapsed - 31.0)
+    if _expired(history, elapsed):
+        return None
+    return dict(history, elapsed=elapsed)
 
 
 class StreamClock:
@@ -131,7 +148,11 @@ class StreamClock:
             return False
         elapsed = 0.0
         if not self.track and history and history["track_id"] == tag["track_id"]:
-            elapsed = estimate_stream_time(history).get("elapsed") or 0.0
+            seed = estimate_stream_time(
+                dict(history, duration=tag.get("duration") or history.get("duration"))
+            )
+            if seed:
+                elapsed = seed["elapsed"]
         self.track = tag
         self.started = now - elapsed
         return True
@@ -140,6 +161,15 @@ class StreamClock:
         if not self.track or self.last_block is None or now - self.last_block > 15:
             return None
         elapsed = max(0.0, now - self.started)
-        if elapsed > (self.track.get("duration") or 210) + 20:
+        if self.track["track_id"] != "break" and _expired(self.track, elapsed):
             return None
         return dict(self.track, elapsed=round(elapsed, 1))
+
+    def needs_reconnect(self, now, connected):
+        """Empty blocks prove transport health, not that song changes are arriving."""
+        # Allow several blocks for a song tag after an initial station ID.
+        if now - connected < 15:
+            return False
+        return self.current(now) is None or (
+            self.track["track_id"] == "break" and now - self.started >= 15
+        )
