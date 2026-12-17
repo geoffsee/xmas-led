@@ -39,9 +39,16 @@ The page has a timeline with one lane per universe. Drag an effect onto a lane (
 
 ## Radio
 
-`music/` follows a station from the same process. It does not open a second Art-Net socket. Music on the page decodes a stream (the default is [105.3 The Breeze](https://stream.revma.ihrhls.com/zc4900)) and reads the station’s now-playing title. A matching `.mid` file under `midi/`, or the directory in `XMAS_LED_MIDI`, is stretched to that song’s duration. Melody, bass, kick, and snare are painted on the strips, and section clips still use the arrangement timeline. A title with no score gets a structural template. When the history row is a commercial, a station ident, or has run past its listed duration, the chart pauses and the poles hold a slow candy cane.
+Christmas scores ship in [`Christmas-MIDI.tar.zst`](Christmas-MIDI.tar.zst): 527 Standard MIDI files and a `_manifest.json` index. Unpack them into `midi/` next to `web_ui.py`. That folder is the library. Set `XMAS_LED_MIDI` to use a different directory. Decoding the stream needs `ffmpeg` on `PATH`, or the `imageio-ffmpeg` package.
 
-The radio panel draws the station clock against the show playhead and prints the heard tempo next to the chart tempo.
+```bash
+mkdir -p midi
+zstd -dc Christmas-MIDI.tar.zst | tar -x -C midi --strip-components=1
+```
+
+`music/` follows a station from the same process and does not open a second Art-Net socket. Press **Music**. The stream field is already [105.3 The Breeze](https://stream.revma.ihrhls.com/zc4900). The page reads the station’s now-playing title, matches a filename in the library, and stretches that score to the song’s length. Melody, bass, kick, and snare are painted on the strips. Section clips still use the arrangement timeline. A title with no score gets a structural template. A commercial, a station ident, or a song that runs past its listed duration pauses the chart and holds a slow candy cane. A `.mid` file added to the library is picked up on the next song.
+
+**Reactive** follows loudness. **Ambient** is the quiet fallback. **Choreographed** plays the loaded chart. **Off** returns the poles to the palette. The strip under the level meter is the station clock against the show playhead, and it prints the heard tempo next to the chart tempo.
 
 ## Agent control
 
