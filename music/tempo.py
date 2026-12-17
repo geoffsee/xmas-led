@@ -32,7 +32,9 @@ def pulse_ratio(chart_bpm: float | None, heard_bpm: float | None) -> float:
     return min(1.35, max(0.75, ratio))
 
 
-def pulse_onsets(raw: bytes, origin: float, sample_rate: int = 22050) -> list[float]:
+def pulse_onsets(
+    raw: bytes, origin: float, sample_rate: int = 22050, previous: float = 0.0
+) -> list[float]:
     """Times of energy peaks in one mono s16le chunk."""
     if sample_rate <= 0 or len(raw) < 4:
         return []
@@ -48,7 +50,6 @@ def pulse_onsets(raw: bytes, origin: float, sample_rate: int = 22050) -> list[fl
             total += unit * unit
         energies.append(math.sqrt(total / len(window)))
     found: list[float] = []
-    previous = 0.0
     for index, level in enumerate(energies):
         nxt = energies[index + 1] if index + 1 < len(energies) else 0.0
         if level >= 0.08 and level >= previous * 1.4 and level >= nxt:
@@ -91,15 +92,27 @@ class TempoTracker:
 
     def __init__(self) -> None:
         self._onsets: list[float] = []
+        self._previous = 0.0
+        self.phase = None
         self.bpm: float | None = None
         self.confidence = 0.0
 
     def push(self, raw: bytes, origin: float, sample_rate: int = 22050) -> None:
-        for hit in pulse_onsets(raw, origin, sample_rate):
+        hits = pulse_onsets(raw, origin, sample_rate, self._previous)
+        # Retain the boundary energy. Assuming silence introduces a fake
+        # onset every 250 ms even on a completely steady input.
+        tail = raw[-max(2, int(sample_rate * 0.02) * 2) :]
+        samples = struct.unpack("<" + "h" * (len(tail) // 2), tail[: len(tail) // 2 * 2])
+        self._previous = math.sqrt(sum(v * v for v in samples) / max(1, len(samples))) / 32768
+        for hit in hits:
             if not self._onsets or hit - self._onsets[-1] >= 0.18:
                 self._onsets.append(hit)
         if origin > 12:
             self._onsets = [hit for hit in self._onsets if origin - hit <= 12]
+        self.phase = phase_estimate(self._onsets, origin + len(raw) / 2 / sample_rate)
+        if self.phase:
+            self.bpm, self.confidence, _ = self.phase
+            return
         bpm, confidence = estimate_bpm(self._onsets)
         self.confidence = confidence
         if bpm is None:
@@ -108,3 +121,68 @@ class TempoTracker:
             self.bpm = bpm
         else:
             self.bpm = round(self.bpm * 0.65 + bpm * 0.35, 1)
+
+
+def phase_estimate(onsets, now):
+    """Find a coherent grid across recent attacks, allowing missing beats."""
+    if len(onsets) < 7 or now - onsets[-1] > 1.2 or onsets[-1] - onsets[0] < 3:
+        return None
+    best = None
+    for bpm in range(78, 181):
+        omega = math.tau * bpm / 60
+        x = sum(math.cos(t * omega) for t in onsets)
+        y = sum(math.sin(t * omega) for t in onsets)
+        coherence = math.hypot(x, y) / len(onsets)
+        if best is None or coherence > best[0]:
+            best = (coherence, bpm, math.atan2(y, x) / omega)
+    coherence, bpm, origin = best
+    if coherence < 0.64:
+        return None
+    period = 60 / bpm
+    return bpm, round(coherence, 3), (now - origin) % period
+
+
+class BeatLock:
+    """Slew the visual grid without modifying station time or the listener offset."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.shift = 0.0
+        self.anchor = None
+        self.period = None
+        self.hits = 0
+        self.updated = -100.0
+
+    def observe(self, features, now):
+        if features.get("speech") or features.get("silence") or features.get("beat_age") is None:
+            self.hits = 0
+            return
+        period = 60 / features["bpm"]
+        anchor = now - features["beat_age"]
+        if (
+            self.anchor is not None
+            and abs(period - self.period) < 0.018
+            and abs(math.remainder(anchor - self.anchor, period)) < 0.07
+        ):
+            self.hits += 1
+        else:
+            self.hits = 1
+        self.anchor, self.period, self.updated = anchor, period, now
+
+    def timing(self, now, playhead, bpm, offset):
+        period = 60 / max(30, min(240, bpm or 100))
+        locked = self.hits >= 3 and now - self.updated < 0.7
+        target = 0.0
+        if locked:
+            age = now - self.anchor + offset
+            if abs(period - self.period) < 0.025:
+                target = max(-0.12, min(0.12, math.remainder(age - playhead, period)))
+        self.shift += max(-0.001, min(0.001, target - self.shift))
+        beat = age / self.period if locked else (playhead + self.shift) / period
+        return (
+            max(0.0, playhead + self.shift),
+            (round((playhead - age) / self.period) + beat if locked else beat),
+            locked,
+        )

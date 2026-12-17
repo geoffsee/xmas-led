@@ -79,11 +79,24 @@ The controller reads MIDI files from `midi/` or `XMAS_LED_MIDI` and keeps compil
 4. Set `at` on any cue to place that beat at a specific recording second. Notes between neighboring cues stretch to fit. Cues without `at` keep their original grid times. Use the same duration when inspecting and saving.
 5. Send the example's fields plus `preview: true` to `save_choreography` for a dry run. Review the timings, then repeat with `preview: false` to save. Revisions require `replace: true`. Neither action interrupts playback.
 
-In automatic station mode the next matching artist and title load the saved show before the generic MIDI or template fallback. Case, spacing and punctuation are ignored. Different edits by the same artist with identical titles share a show. The controller can replay the saved notes without MCP or the original MIDI file.
+In automatic station mode the next matching artist and title load the saved show before the generic MIDI or template fallback. Case, spacing and punctuation are ignored. Different edits by the same artist with identical titles share a show. The player scales saved cue times for listed durations within 20% when the clips remain long enough. Larger differences use the normal fallback. The controller can replay the saved notes without MCP or the original MIDI file.
 
 This branch includes the compiled Jackson 5 show in `shows/`. Use `preview: true` when trying the example without replacing it.
 
 The [offline rehearsal](examples/jackson-5-preview.html) contains the rendered lights for the sample show at 20 frames per second. Load your own recording in the browser to check timing. The example uses the 142-second stream duration and estimated MIDI timing.
+
+## Live radio and the song library
+
+After unpacking the MIDI library, run `python3 -m music.install_rotation` to compile the [14 additional cue sheets](examples/rotation.json). The installer preserves existing shows. Each cue can set a lighting `role` (intro, verse, build, chorus, break, phrase, finale or outro) and a `motion` (relay, mirror, bells, nose, bounce, march or off). Roles control brightness and crescendos. A new song fades in over 1.25 seconds. Blackout skips the fade.
+
+The dashboard previews the frames sent to each port. **Live beat** means recent audio attacks agree on a pulse. **Score timing** uses the chart when the signal is unclear. For similar tempos, the renderer gradually shifts timing by up to 120 milliseconds. A different arrangement or buffered player can still sound out of sync. **Follow radio** rejoins the station after manual control.
+
+Set these environment variables on the controller as needed.
+
+- `XMAS_LED_AUTOSTART=1` starts the station whenever the controller process starts, including after a reboot. The solar schedule still gates output. Manual holds and blackout last until explicitly released or the service restarts.
+- `XMAS_LED_LEARN=1` enables a local rule-based composer. On song changes and roughly once a minute it checks for missing choreography, uses MIDI density and the beat grid to assign cues, and saves a show for a future play. It leaves existing shows alone. Missing scores stay flagged for review. No remote model or API key is needed.
+
+The default Breeze stream logs play metadata in `rotation.sqlite3` alongside the controller. This local database contains song IDs, duration, MIDI matches, show status and detected tempo when available. **Recent songs** shows the latest 12 plays. The MCP tool `review_rotation` returns up to 100 for an agent to review. Use `inspect_midi` and preview any revisions before deliberately replacing a generated show. No audio is stored.
 
 ## Development checks
 

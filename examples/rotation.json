@@ -1,0 +1,2310 @@
+[
+  {
+    "title": "Here Comes Santa Claus",
+    "artist": "Gene Autry",
+    "duration": 163,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Sleigh parade · intro",
+        "left": "twinkle",
+        "right": "twinkle",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 8,
+        "role": "verse",
+        "label": "Sleigh parade · verse",
+        "left": "marching",
+        "right": "marching",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 24,
+        "role": "verse",
+        "label": "Sleigh parade · verse",
+        "left": "echo",
+        "right": "echo",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 40,
+        "role": "build",
+        "label": "Sleigh parade · build",
+        "left": "climbbloom",
+        "right": "climbbloom",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 48,
+        "role": "chorus",
+        "label": "Sleigh parade · chorus",
+        "left": "peppermint",
+        "right": "peppermint",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 68,
+        "role": "verse",
+        "label": "Sleigh parade · verse",
+        "left": "braid",
+        "right": "braid",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 80,
+        "role": "chorus",
+        "label": "Sleigh parade · chorus",
+        "left": "marching",
+        "right": "marching",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 96,
+        "role": "break",
+        "label": "Sleigh parade · break",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 112,
+        "role": "build",
+        "label": "Sleigh parade · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 124,
+        "role": "finale",
+        "label": "Sleigh parade · finale",
+        "left": "counterrotate",
+        "right": "counterrotate",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "march",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 144,
+        "role": "outro",
+        "label": "Sleigh parade · outro",
+        "left": "jointtwinkle",
+        "right": "jointtwinkle",
+        "colors": [
+          "c91b22",
+          "0e9e62"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Rudolph The Red-Nosed Reindeer",
+    "artist": "Burl Ives feat. Videocraft Chorus",
+    "duration": 80,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Red nose · intro",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 8,
+        "role": "verse",
+        "label": "Red nose · verse",
+        "left": "solid",
+        "right": "solid",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 28,
+        "role": "verse",
+        "label": "Red nose · verse",
+        "left": "seesaw",
+        "right": "seesaw",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 48,
+        "role": "build",
+        "label": "Red nose · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 56,
+        "role": "chorus",
+        "label": "Red nose · chorus",
+        "left": "aurora",
+        "right": "aurora",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "together",
+        "speed": 1.45
+      },
+      {
+        "beat": 80,
+        "role": "verse",
+        "label": "Red nose · verse",
+        "left": "solid",
+        "right": "solid",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 96,
+        "role": "chorus",
+        "label": "Red nose · chorus",
+        "left": "frostbloom",
+        "right": "frostbloom",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 116,
+        "role": "break",
+        "label": "Red nose · break",
+        "left": "jointbreathe",
+        "right": "jointbreathe",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 132,
+        "role": "build",
+        "label": "Red nose · build",
+        "left": "sharedfall",
+        "right": "sharedfall",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 148,
+        "role": "finale",
+        "label": "Red nose · finale",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "nose",
+        "parts": "together",
+        "speed": 1.7
+      },
+      {
+        "beat": 172,
+        "role": "outro",
+        "label": "Red nose · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "081921",
+          "061b13"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "It's Beginning to Look Like Christmas",
+    "artist": "Johnny Mathis",
+    "duration": 135,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Window lights · intro",
+        "left": "candle",
+        "right": "candle",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 12,
+        "role": "verse",
+        "label": "Window lights · verse",
+        "left": "ornament",
+        "right": "ornament",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 32,
+        "role": "verse",
+        "label": "Window lights · verse",
+        "left": "jointtwinkle",
+        "right": "jointtwinkle",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 52,
+        "role": "build",
+        "label": "Window lights · build",
+        "left": "unfurl",
+        "right": "unfurl",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 60,
+        "role": "chorus",
+        "label": "Window lights · chorus",
+        "left": "garlandsag",
+        "right": "garlandsag",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 84,
+        "role": "verse",
+        "label": "Window lights · verse",
+        "left": "jointbreathe",
+        "right": "jointbreathe",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 108,
+        "role": "chorus",
+        "label": "Window lights · chorus",
+        "left": "braid",
+        "right": "braid",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 128,
+        "role": "break",
+        "label": "Window lights · break",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 148,
+        "role": "build",
+        "label": "Window lights · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 160,
+        "role": "finale",
+        "label": "Window lights · finale",
+        "left": "palettelock",
+        "right": "palettelock",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 188,
+        "role": "outro",
+        "label": "Window lights · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "db9839",
+          "0f744f"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Winter Wonderland",
+    "artist": "Jewel",
+    "duration": 219,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Ice crystals · intro",
+        "left": "starfield",
+        "right": "starfield",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 32,
+        "role": "verse",
+        "label": "Ice crystals · verse",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 104,
+        "role": "verse",
+        "label": "Ice crystals · verse",
+        "left": "iciclelock",
+        "right": "snowlock",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 160,
+        "role": "build",
+        "label": "Ice crystals · build",
+        "left": "frostbloom",
+        "right": "frostbloom",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 196,
+        "role": "chorus",
+        "label": "Ice crystals · chorus",
+        "left": "mirrorwind",
+        "right": "mirrorwind",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 268,
+        "role": "verse",
+        "label": "Ice crystals · verse",
+        "left": "fallingring",
+        "right": "fallingring",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 332,
+        "role": "chorus",
+        "label": "Ice crystals · chorus",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 404,
+        "role": "break",
+        "label": "Ice crystals · break",
+        "left": "candle",
+        "right": "candle",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 464,
+        "role": "build",
+        "label": "Ice crystals · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 504,
+        "role": "finale",
+        "label": "Ice crystals · finale",
+        "left": "frostbloom",
+        "right": "frostbloom",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 592,
+        "role": "outro",
+        "label": "Ice crystals · outro",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "559add",
+          "bdf4ff"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Last Christmas",
+    "artist": "Wham!",
+    "duration": 264,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Ice to fire · intro",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "3061bd",
+          "92e9ff"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 16,
+        "role": "verse",
+        "label": "Ice to fire · verse",
+        "left": "aurora",
+        "right": "aurora",
+        "colors": [
+          "3061bd",
+          "92e9ff"
+        ],
+        "motion": "relay",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 48,
+        "role": "verse",
+        "label": "Ice to fire · verse",
+        "left": "climbring",
+        "right": "snowlock",
+        "colors": [
+          "3061bd",
+          "92e9ff"
+        ],
+        "motion": "relay",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 72,
+        "role": "build",
+        "label": "Ice to fire · build",
+        "left": "spinup",
+        "right": "spinup",
+        "colors": [
+          "3061bd",
+          "92e9ff"
+        ],
+        "motion": "relay",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 88,
+        "role": "chorus",
+        "label": "Ice to fire · chorus",
+        "left": "candymelt",
+        "right": "candymelt",
+        "colors": [
+          "ce2341",
+          "f89731"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 120,
+        "role": "verse",
+        "label": "Ice to fire · verse",
+        "left": "iciclelock",
+        "right": "iciclelock",
+        "colors": [
+          "3061bd",
+          "92e9ff"
+        ],
+        "motion": "relay",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 144,
+        "role": "chorus",
+        "label": "Ice to fire · chorus",
+        "left": "mirrorwind",
+        "right": "mirrorwind",
+        "colors": [
+          "ce2341",
+          "f89731"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 176,
+        "role": "break",
+        "label": "Ice to fire · break",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "3061bd",
+          "92e9ff"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 200,
+        "role": "build",
+        "label": "Ice to fire · build",
+        "left": "unfurl",
+        "right": "unfurl",
+        "colors": [
+          "3061bd",
+          "92e9ff"
+        ],
+        "motion": "relay",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 220,
+        "role": "finale",
+        "label": "Ice to fire · finale",
+        "left": "fire",
+        "right": "fire",
+        "colors": [
+          "ce2341",
+          "f89731"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 256,
+        "role": "outro",
+        "label": "Ice to fire · outro",
+        "left": "embers",
+        "right": "embers",
+        "colors": [
+          "ce2341",
+          "f89731"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "White Christmas",
+    "artist": "The Drifters",
+    "duration": 154,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Snowfall · intro",
+        "left": "candle",
+        "right": "candle",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 16,
+        "role": "verse",
+        "label": "Snowfall · verse",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 52,
+        "role": "verse",
+        "label": "Snowfall · verse",
+        "left": "jointtwinkle",
+        "right": "snowlock",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 84,
+        "role": "build",
+        "label": "Snowfall · build",
+        "left": "frostbloom",
+        "right": "frostbloom",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 100,
+        "role": "chorus",
+        "label": "Snowfall · chorus",
+        "left": "iciclelock",
+        "right": "iciclelock",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 144,
+        "role": "verse",
+        "label": "Snowfall · verse",
+        "left": "fallingring",
+        "right": "fallingring",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 172,
+        "role": "chorus",
+        "label": "Snowfall · chorus",
+        "left": "starfield",
+        "right": "starfield",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 212,
+        "role": "break",
+        "label": "Snowfall · break",
+        "left": "aurora",
+        "right": "aurora",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 240,
+        "role": "build",
+        "label": "Snowfall · build",
+        "left": "frostbloom",
+        "right": "frostbloom",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 264,
+        "role": "finale",
+        "label": "Snowfall · finale",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "bells",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 308,
+        "role": "outro",
+        "label": "Snowfall · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "9ecfff",
+          "ffe6ae"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Sleigh Ride",
+    "artist": "Leroy Anderson",
+    "duration": 159,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Harness bells · intro",
+        "left": "jointtwinkle",
+        "right": "jointtwinkle",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 24,
+        "role": "verse",
+        "label": "Harness bells · verse",
+        "left": "marching",
+        "right": "marching",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 72,
+        "role": "verse",
+        "label": "Harness bells · verse",
+        "left": "echo",
+        "right": "echo",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 108,
+        "role": "build",
+        "label": "Harness bells · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 132,
+        "role": "chorus",
+        "label": "Harness bells · chorus",
+        "left": "cometpair",
+        "right": "cometpair",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 180,
+        "role": "verse",
+        "label": "Harness bells · verse",
+        "left": "halfoffset",
+        "right": "seesaw",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 224,
+        "role": "chorus",
+        "label": "Harness bells · chorus",
+        "left": "braid",
+        "right": "braid",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 264,
+        "role": "break",
+        "label": "Harness bells · break",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 308,
+        "role": "build",
+        "label": "Harness bells · build",
+        "left": "spinup",
+        "right": "spinup",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 336,
+        "role": "finale",
+        "label": "Harness bells · finale",
+        "left": "peppermint",
+        "right": "peppermint",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "march",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 392,
+        "role": "outro",
+        "label": "Harness bells · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "cf331d",
+          "dbad48"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Jingle Bell Rock",
+    "artist": "Bobby Helms",
+    "duration": 128,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Rock and roll · intro",
+        "left": "twinkle",
+        "right": "twinkle",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 12,
+        "role": "verse",
+        "label": "Rock and roll · verse",
+        "left": "bounce",
+        "right": "bounce",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 36,
+        "role": "verse",
+        "label": "Rock and roll · verse",
+        "left": "seesaw",
+        "right": "seesaw",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 56,
+        "role": "build",
+        "label": "Rock and roll · build",
+        "left": "climbring",
+        "right": "climbring",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 68,
+        "role": "chorus",
+        "label": "Rock and roll · chorus",
+        "left": "doubleribbon",
+        "right": "doubleribbon",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 92,
+        "role": "verse",
+        "label": "Rock and roll · verse",
+        "left": "marching",
+        "right": "seesaw",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 112,
+        "role": "chorus",
+        "label": "Rock and roll · chorus",
+        "left": "echo",
+        "right": "echo",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 136,
+        "role": "break",
+        "label": "Rock and roll · break",
+        "left": "jointbreathe",
+        "right": "jointbreathe",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 160,
+        "role": "build",
+        "label": "Rock and roll · build",
+        "left": "spinup",
+        "right": "spinup",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 172,
+        "role": "finale",
+        "label": "Rock and roll · finale",
+        "left": "mirrorwind",
+        "right": "mirrorwind",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 200,
+        "role": "outro",
+        "label": "Rock and roll · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "d71a39",
+          "05a36e"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Please Come Home for Christmas",
+    "artist": "Eagles",
+    "duration": 177,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Hearth · intro",
+        "left": "embers",
+        "right": "embers",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 20,
+        "role": "verse",
+        "label": "Hearth · verse",
+        "left": "candle",
+        "right": "candle",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 56,
+        "role": "verse",
+        "label": "Hearth · verse",
+        "left": "aurora",
+        "right": "aurora",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 100,
+        "role": "build",
+        "label": "Hearth · build",
+        "left": "unfurl",
+        "right": "unfurl",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 116,
+        "role": "chorus",
+        "label": "Hearth · chorus",
+        "left": "candymelt",
+        "right": "candymelt",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 160,
+        "role": "verse",
+        "label": "Hearth · verse",
+        "left": "seesaw",
+        "right": "seesaw",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 192,
+        "role": "chorus",
+        "label": "Hearth · chorus",
+        "left": "ornament",
+        "right": "ornament",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 240,
+        "role": "break",
+        "label": "Hearth · break",
+        "left": "jointbreathe",
+        "right": "jointbreathe",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 276,
+        "role": "build",
+        "label": "Hearth · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 300,
+        "role": "finale",
+        "label": "Hearth · finale",
+        "left": "fire",
+        "right": "fire",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 348,
+        "role": "outro",
+        "label": "Hearth · outro",
+        "left": "embers",
+        "right": "embers",
+        "colors": [
+          "c44316",
+          "e69640"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Rockin' Around The Christmas Tree",
+    "artist": "Brenda Lee",
+    "duration": 126,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Tree lights · intro",
+        "left": "ornament",
+        "right": "ornament",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 16,
+        "role": "verse",
+        "label": "Tree lights · verse",
+        "left": "garlandsag",
+        "right": "garlandsag",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 48,
+        "role": "verse",
+        "label": "Tree lights · verse",
+        "left": "braid",
+        "right": "braid",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 76,
+        "role": "build",
+        "label": "Tree lights · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 92,
+        "role": "chorus",
+        "label": "Tree lights · chorus",
+        "left": "rainbowhelix",
+        "right": "rainbowhelix",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 128,
+        "role": "verse",
+        "label": "Tree lights · verse",
+        "left": "marching",
+        "right": "seesaw",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 156,
+        "role": "chorus",
+        "label": "Tree lights · chorus",
+        "left": "colorswap",
+        "right": "colorswap",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 184,
+        "role": "break",
+        "label": "Tree lights · break",
+        "left": "jointbreathe",
+        "right": "jointbreathe",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 212,
+        "role": "build",
+        "label": "Tree lights · build",
+        "left": "spinup",
+        "right": "spinup",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 232,
+        "role": "finale",
+        "label": "Tree lights · finale",
+        "left": "counterrotate",
+        "right": "counterrotate",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 272,
+        "role": "outro",
+        "label": "Tree lights · outro",
+        "left": "starfield",
+        "right": "starfield",
+        "colors": [
+          "008851",
+          "e02146"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Feliz Navidad",
+    "artist": "José Feliciano",
+    "duration": 182,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Fiesta · intro",
+        "left": "duskintro",
+        "right": "duskintro",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 16,
+        "role": "verse",
+        "label": "Fiesta · verse",
+        "left": "braid",
+        "right": "braid",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 40,
+        "role": "verse",
+        "label": "Fiesta · verse",
+        "left": "halfoffset",
+        "right": "halfoffset",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 68,
+        "role": "build",
+        "label": "Fiesta · build",
+        "left": "unfurl",
+        "right": "unfurl",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 84,
+        "role": "chorus",
+        "label": "Fiesta · chorus",
+        "left": "counterrotate",
+        "right": "counterrotate",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 116,
+        "role": "verse",
+        "label": "Fiesta · verse",
+        "left": "marching",
+        "right": "seesaw",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 136,
+        "role": "chorus",
+        "label": "Fiesta · chorus",
+        "left": "colorswap",
+        "right": "colorswap",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 168,
+        "role": "break",
+        "label": "Fiesta · break",
+        "left": "candle",
+        "right": "candle",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 192,
+        "role": "build",
+        "label": "Fiesta · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 212,
+        "role": "finale",
+        "label": "Fiesta · finale",
+        "left": "palettelock",
+        "right": "palettelock",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "relay",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 248,
+        "role": "outro",
+        "label": "Fiesta · outro",
+        "left": "jointtwinkle",
+        "right": "jointtwinkle",
+        "colors": [
+          "d31535",
+          "f4b51f"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "All I Want for Christmas Is You",
+    "artist": "Mariah Carey",
+    "duration": 239,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Christmas wish · intro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 48,
+        "role": "verse",
+        "label": "Christmas wish · verse",
+        "left": "jointtwinkle",
+        "right": "jointtwinkle",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 88,
+        "role": "verse",
+        "label": "Christmas wish · verse",
+        "left": "ornament",
+        "right": "ornament",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 108,
+        "role": "build",
+        "label": "Christmas wish · build",
+        "left": "spinup",
+        "right": "spinup",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 124,
+        "role": "chorus",
+        "label": "Christmas wish · chorus",
+        "left": "peppermint",
+        "right": "peppermint",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 212,
+        "role": "verse",
+        "label": "Christmas wish · verse",
+        "left": "doubleribbon",
+        "right": "doubleribbon",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 280,
+        "role": "chorus",
+        "label": "Christmas wish · chorus",
+        "left": "braid",
+        "right": "braid",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 352,
+        "role": "break",
+        "label": "Christmas wish · break",
+        "left": "frostbloom",
+        "right": "frostbloom",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 408,
+        "role": "build",
+        "label": "Christmas wish · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 460,
+        "role": "finale",
+        "label": "Christmas wish · finale",
+        "left": "candymelt",
+        "right": "candymelt",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "mirror",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 556,
+        "role": "outro",
+        "label": "Christmas wish · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "bd1233",
+          "e7b048"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Frosty the Snowman",
+    "artist": "Gene Autry",
+    "duration": 113,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Snowman · intro",
+        "left": "starfield",
+        "right": "starfield",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 12,
+        "role": "verse",
+        "label": "Snowman · verse",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 36,
+        "role": "verse",
+        "label": "Snowman · verse",
+        "left": "iciclelock",
+        "right": "iciclelock",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 56,
+        "role": "build",
+        "label": "Snowman · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 72,
+        "role": "chorus",
+        "label": "Snowman · chorus",
+        "left": "frostbloom",
+        "right": "frostbloom",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "cross"
+      },
+      {
+        "beat": 100,
+        "role": "verse",
+        "label": "Snowman · verse",
+        "left": "bounce",
+        "right": "bounce",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 116,
+        "role": "chorus",
+        "label": "Snowman · chorus",
+        "left": "echo",
+        "right": "echo",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 144,
+        "role": "break",
+        "label": "Snowman · break",
+        "left": "fallingring",
+        "right": "fallingring",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 164,
+        "role": "build",
+        "label": "Snowman · build",
+        "left": "unfurl",
+        "right": "unfurl",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 184,
+        "role": "finale",
+        "label": "Snowman · finale",
+        "left": "snowlock",
+        "right": "snowlock",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "bounce",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "cross"
+      },
+      {
+        "beat": 208,
+        "role": "outro",
+        "label": "Snowman · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "6cceff",
+          "2d63bc"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  },
+  {
+    "title": "Carol Of The Bells",
+    "artist": "Lindsey Stirling",
+    "duration": 166,
+    "cues": [
+      {
+        "beat": 0,
+        "role": "intro",
+        "label": "Cathedral bells · intro",
+        "left": "solid",
+        "right": "solid",
+        "colors": [
+          "0b0501",
+          "0f0602"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.55
+      },
+      {
+        "beat": 44,
+        "role": "verse",
+        "label": "Cathedral bells · verse",
+        "left": "starfield",
+        "right": "starfield",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "split",
+        "speed": 0.79
+      },
+      {
+        "beat": 120,
+        "role": "verse",
+        "label": "Cathedral bells · verse",
+        "left": "iciclelock",
+        "right": "iciclelock",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "answer",
+        "speed": 0.9
+      },
+      {
+        "beat": 176,
+        "role": "build",
+        "label": "Cathedral bells · build",
+        "left": "sharedclimb",
+        "right": "sharedclimb",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "swap",
+        "speed": 1.2,
+        "sweep": "rise"
+      },
+      {
+        "beat": 256,
+        "role": "chorus",
+        "label": "Cathedral bells · chorus",
+        "left": "fallingring",
+        "right": "fallingring",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "together",
+        "speed": 1.45,
+        "sweep": "fall"
+      },
+      {
+        "beat": 312,
+        "role": "verse",
+        "label": "Cathedral bells · verse",
+        "left": "mirrorwind",
+        "right": "mirrorwind",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "swap",
+        "speed": 0.95
+      },
+      {
+        "beat": 384,
+        "role": "chorus",
+        "label": "Cathedral bells · chorus",
+        "left": "sharedfall",
+        "right": "sharedfall",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "together",
+        "speed": 1.48
+      },
+      {
+        "beat": 444,
+        "role": "break",
+        "label": "Cathedral bells · break",
+        "left": "candle",
+        "right": "candle",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.5
+      },
+      {
+        "beat": 504,
+        "role": "build",
+        "label": "Cathedral bells · build",
+        "left": "spinup",
+        "right": "spinup",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "split",
+        "speed": 1.37,
+        "sweep": "rise"
+      },
+      {
+        "beat": 564,
+        "role": "finale",
+        "label": "Cathedral bells · finale",
+        "left": "meteorpair",
+        "right": "meteorpair",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "bells",
+        "parts": "together",
+        "speed": 1.7,
+        "sweep": "fall"
+      },
+      {
+        "beat": 632,
+        "role": "outro",
+        "label": "Cathedral bells · outro",
+        "left": "tiplantern",
+        "right": "tiplantern",
+        "colors": [
+          "bb7925",
+          "ffdb70"
+        ],
+        "motion": "off",
+        "parts": "quiet",
+        "speed": 0.62
+      }
+    ]
+  }
+]

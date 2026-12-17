@@ -9,3 +9,4 @@ venv/
 *.log
 pi/config.json
 config.json
+rotation.sqlite3*

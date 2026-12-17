@@ -11,6 +11,7 @@ from collections import Counter
 from effects import MODES
 from music.compile import compile_analysis, validate_program
 from music.midi import analysis_from_midi
+from music.stage import LEVELS, MOTIONS
 
 SWEEPS = ("off", "rise", "fall", "cross")
 PARTS = ("together", "split", "swap", "answer", "quiet")
@@ -52,8 +53,25 @@ def _compose(analysis, cues):
             raise ValueError("Start at beat 0 and time 0")
         if grid and (beats[beat] <= grid[-1] or at - times[-1] < 1):
             raise ValueError("Cues must advance in beat order and be at least one second apart")
-        if set(cue) - {"label", "beat", "at", "parts", "left", "right", "speed", "sweep", "colors"}:
+        if set(cue) - {
+            "role",
+            "motion",
+            "label",
+            "beat",
+            "at",
+            "parts",
+            "left",
+            "right",
+            "speed",
+            "sweep",
+            "colors",
+        }:
             raise ValueError("Unknown cue property")
+        if (
+            cue.get("role", "phrase") not in tuple(LEVELS)
+            or cue.get("motion", "off") not in MOTIONS
+        ):
+            raise ValueError("Invalid lighting role or motion")
         if cue.get("sweep", "off") not in SWEEPS:
             raise ValueError("Unknown sweep")
         if cue.get("parts", "together") not in PARTS:
@@ -65,12 +83,25 @@ def _compose(analysis, cues):
     grid.append(duration)
     times.append(duration)
     show = compile_analysis(analysis)
-    show.update(clips=[], sections=[], events=[], audio_path="", cues=cues)
+    show.update(
+        bpm=round(60 / beats[1], 3) if len(beats) > 1 else None,
+        clips=[],
+        sections=[],
+        events=[],
+        audio_path="",
+        cues=cues,
+    )
     notes = []
     for i, cue in enumerate(cues):
         start, end = times[i : i + 2]
         show["sections"].append(
-            {"label": _text(cue, "label"), "role": "phrase", "start": start, "end": end}
+            {
+                "label": _text(cue, "label"),
+                "role": cue.get("role", "phrase"),
+                "motion": cue.get("motion", "off"),
+                "start": start,
+                "end": end,
+            }
         )
         colors = cue.get("colors", ["b81e28", "087859"])
         if (

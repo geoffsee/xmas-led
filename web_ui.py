@@ -31,6 +31,7 @@ from music.director import tick_supervisor
 from music.follow import FOLLOWER
 from music.midi import MidiLibrary
 from music.nowplaying import StreamClock, estimate_stream_time, fetch_current, stream_tags
+from music.rotation import Rotation
 from music.scorepaint import paint_notes
 from music.show import (
     MusicError,
@@ -46,6 +47,8 @@ from music.show import (
     stop_transport,
 )
 from music.source import BREEZE
+from music.stage import Stage, scene_at
+from music.tempo import BeatLock
 from sun import lighting_window
 
 TARGET_IP = "192.168.1.50"
@@ -56,6 +59,10 @@ PIXELS = 150
 REFRESH_HZ = 60
 
 _state_lock = threading.Lock()
+_rotation = Rotation(Path(__file__).with_name("rotation.sqlite3"))
+_beat = BeatLock()
+_preview = {"frames": [], "label": "Starting"}
+_learn = os.getenv("XMAS_LED_LEARN") == "1"
 _state = {
     "target_ip": TARGET_IP,
     "pixels": PIXELS,
@@ -128,6 +135,9 @@ def _publish_follow(
             return
         if features is not None:
             music["features"] = features
+            if music.get("source_kind") == "stream":
+                _beat.observe(features, now)
+                music["error"] = ""
         if error:
             music["error"] = error
         arrangement = _state["arrangement"]
@@ -225,7 +235,7 @@ def _refresh_now_playing() -> None:
                 track = estimate_stream_time(track)
         if not track:
             return
-        adopt_station_track(
+        changed = adopt_station_track(
             _state["music"],
             _state["arrangement"],
             track,
@@ -234,11 +244,18 @@ def _refresh_now_playing() -> None:
             MODES,
             _MIDI_LIBRARY,
         )
+        if changed:
+            _beat.reset()
+        snapshot = dict(_state["music"])
+        breeze = _using_breeze()
+    if breeze:
+        _rotation.observe(track, snapshot, _MIDI_LIBRARY, _SHOW_CATALOG, _learn)
 
 
 def _now_playing_poll() -> None:
     """Refresh the station title. Failures stay in meta_error and do not stop Art-Net."""
     delay = STATION_POLL_SECONDS
+    retry_at = 0.0
     while True:
         _station_wakeup.wait(delay)
         _station_wakeup.clear()
@@ -246,7 +263,21 @@ def _now_playing_poll() -> None:
         with _state_lock:
             listening = _state["music"].get("source_kind") == "stream"
         if listening:
-            _refresh_now_playing()
+            try:
+                _refresh_now_playing()
+                with _state_lock:
+                    reconnect = (
+                        _using_breeze()
+                        and _state["music"].get("autonomous")
+                        and not _state["music"].get("manual_hold")
+                    )
+                if reconnect and started >= retry_at and not FOLLOWER.running():
+                    retry_at = started + 15
+                    FOLLOWER.start_stream(BREEZE["stream"], _publish_follow)
+            except Exception as exc:
+                with _state_lock:
+                    _state["music"]["meta_error"] = str(exc)
+                print(f"Station update failed: {exc}", flush=True)
         delay = max(0.25, STATION_POLL_SECONDS - (time.monotonic() - started))
 
 
@@ -441,6 +472,9 @@ def artnet_loop() -> None:
     next_frame = time.perf_counter()
     last_sched = 0.0
     was_on: bool | None = None
+    stage = Stage()
+    global _preview
+    preview_due = 0.0
     try:
         while True:
             now_mono = time.perf_counter()
@@ -491,6 +525,25 @@ def artnet_loop() -> None:
                 )
                 notes = arr.get("notes") or ()
                 features = music.get("features") if isinstance(music.get("features"), dict) else {}
+                live = (
+                    music.get("autonomous")
+                    and not music.get("manual_hold")
+                    and music.get("auto_show")
+                )
+                identity = None
+                label = music["operating_mode"].title()
+                level, motion, beat, locked = 1.0, "off", 0.0, False
+                if live and music.get("on_break"):
+                    label, level = "Station break", 0.28
+                    identity = ("break", label)
+                elif live and music.get("station_show") and arr["playing"]:
+                    ph, beat, locked = _beat.timing(
+                        now_mono, ph, music.get("bpm"), arr["clock"].get("sync_offset", 0)
+                    )
+                    label, level, motion = scene_at(
+                        arr["sections"], ph, arrangement_length(arr["clips"])
+                    )
+                    identity = (music["station_track"], label)
                 plans = ports_for_frame(
                     manual_mode=mode,
                     base_speed=float(speed),
@@ -498,12 +551,12 @@ def artnet_loop() -> None:
                     playing=bool(arr.get("playing")),
                     loop=looping,
                     clips=arr.get("clips") or [],
-                    events=arr.get("events") or [],
+                    events=[] if identity else arr.get("events") or [],
                     clock_source=str((arr.get("clock") or {}).get("source") or "internal"),
                     override_mode=music.get("override_mode") if use_override else None,
                     override_speed=music.get("override_speed") if use_override else None,
                     chart_bpm=music.get("bpm"),
-                    heard_bpm=features.get("bpm"),
+                    heard_bpm=None if identity else features.get("bpm"),
                 )
                 synced = plans["1"]["effect_time"]
                 if synced is not None:
@@ -517,6 +570,7 @@ def artnet_loop() -> None:
 
             try:
                 active_unis: set[int] = set()
+                frames = []
                 for idx, key in enumerate(("1", "2")):
                     p = ports[key]
                     pixels = port_pixel_count(p, default_pixels)
@@ -538,8 +592,20 @@ def artnet_loop() -> None:
                         )
                         if effect_time is not None and notes:
                             paint_notes(frame, notes, float(effect_time), port_idx=idx)
+                    active = identity if want_output and p.get("enabled", True) else None
+                    frame = stage.paint(frame, idx, active, now_mono, level, motion, beat)
+                    if now_mono >= preview_due:
+                        frames.append(bytes(channel for pixel in frame for channel in pixel).hex())
                     packet = build_artdmx(uni, rgb_bytes(frame, order))
                     sock.sendto(packet, (ip, ARTNET_PORT))
+                if frames:
+                    preview_due = now_mono + 0.09
+                    _preview = {
+                        "frames": frames,
+                        "label": label if want_output else "Output off",
+                        "locked": locked,
+                        "brightness": round(level * 100) if want_output else 0,
+                    }
                 # Clear orphan universes so LeDMX does not keep a prior probe/sweep frame.
                 if _fx["hard_blackout_frames"] > 0:
                     blank = rgb_bytes([(0, 0, 0)] * 150, order)
@@ -890,6 +956,7 @@ body::before {
 }
 .arrange-transport {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
   justify-content: center;
@@ -1477,6 +1544,24 @@ input[type="range"] {
     opacity: 1;
   }
 }
+.broadcast {
+  background: radial-gradient(ellipse at left top,#174b43,#0a2325 75%);
+  color: #fffaee; border-radius: 22px; margin:1.3rem 0;
+  display:grid; grid-template-columns: minmax(0,1fr) 32%; gap:1rem;
+  align-items:center; padding:clamp(15px,3vw,32px);
+}
+.broadcast small {color:#efce88;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.broadcast h2 {font:600 clamp(1.3rem,3vw,2.2rem)/1.12 "Syne",sans-serif;margin:.55rem 0}
+.broadcast p {color:#bbdbcc;margin:.4rem 0;font-size:.93rem}
+#lightPreview {width:100%;max-height:215px}
+#followRadio {background:#f1cc89;color:#112f2a;border:0;border-radius:22px;padding:.66rem 1rem;font-weight:700;margin-top:.65rem;}
+#followRadio[hidden]{display:none}
+#recent {margin-top:.8rem;color:#e4eedd;font-size:.83rem}
+#recent summary {cursor:pointer}
+#recent ol {padding-left:1.15rem;line-height:1.5}
+#recent li {margin-bottom:.4rem}
+.pill,.music-panel,.music-row,.align,.align-read,.music-url,.broadcast>* {min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:540px){.broadcast{grid-template-columns:minmax(0,1fr) 31%;gap:.4rem}.wrap{padding:1rem}.music-url{flex-basis:100%}.music-row button{font-size:.84rem}}
 </style>
 </head>
 <body>
@@ -1494,6 +1579,18 @@ input[type="range"] {
       <span class="pill" id="musicMeta">music · off</span>
     </div>
 
+    <section class="broadcast" aria-label="Live light preview">
+      <div>
+        <small id="showMode">Connecting</small>
+        <h2 id="showSong">Light show</h2>
+        <p id="showArtist"></p>
+        <p id="cueName"></p>
+        <p id="beatState"></p>
+        <button id="followRadio" type="button" hidden>Follow radio</button>
+        <details id="recent"><summary>Recent songs</summary><ol id="rotation"></ol></details>
+      </div>
+      <canvas id="lightPreview" width="420" height="470" aria-label="Live output for each candy cane"></canvas>
+    </section>
     <section class="modes" aria-label="Effect mode">
       <p class="modes-label">Palette</p>
       <div class="mode-groups" id="modeRail"></div>
@@ -2164,12 +2261,12 @@ async function pullState() {
     : chart
       ? " · " + chart + " bpm"
       : "";
-  const sync =
-    music.clock && music.clock.source === "external"
-      ? " · sync " + Math.round(Number(music.clock.confidence || 0) * 100) + "%"
-      : "";
-  $("musicMeta").textContent =
-    "music · " + (music.operating_mode || "off") + " · " + who + bpm + sync;
+  following = music.autonomous && !music.manual_hold && music.source_kind==="stream";
+  $("showMode").textContent = music.manual_hold ? "Manual hold" : music.on_break && following ? "Station break" : music.operating_mode + (following ? " · 105.3 FM" : "");
+  $("showSong").textContent = following ? (music.on_break ? "Intermission" : music.title || "Tuning in…") : "Radio paused";
+  $("showArtist").textContent = following && !music.on_break ? music.artist || "" : "";
+  $("followRadio").hidden = !!following && music.operating_mode==="choreographed";
+  $("musicMeta").textContent = "music · " + music.operating_mode + (following ? bpm : "");
   document.querySelectorAll("[data-music-mode]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.musicMode === (music.operating_mode || "off"));
   });
@@ -2206,7 +2303,7 @@ async function pullState() {
         : ""
     : "";
   $("musicDetail").textContent =
-    (music.on_break ? "break · " + song : who) + elapsedText + prepared + activity;
+    music.manual_hold ? "Manual hold · tap Follow radio to rejoin" : (music.on_break ? "Station break" : who + elapsedText + prepared + activity);
   $("musicNote").textContent = music.meta_error || music.error || "";
   const hold = $("musicHold");
   if (hold) {
@@ -2223,10 +2320,50 @@ async function pullState() {
   return s;
 }
 
+let following=false;
+function allowManual(){
+  return !following || confirm("Pause automatic music and take manual control?");
+}
+async function previewLights(){
+  try{
+    if(document.hidden)return;
+    const res=await fetch("/api/preview");
+    if(!res.ok) throw Error();
+    const data=await res.json();
+    const canvas=$("lightPreview"), ctx=canvas.getContext("2d");
+    ctx.clearRect(0,0,420,470);
+    data.frames.forEach((line,index)=>{
+      const n=line.length/6;
+      for(let i=0;i<n;i++){
+        const p=i/Math.max(1,n-1), a=Math.max(0,(p-.7)/.3)*Math.PI;
+        const x=210+(index?1:-1)*(62+58*(1-Math.cos(a)));
+        const y=435-Math.min(1,p/.7)*330-58*Math.sin(a);
+        const channels = [0,2,4].map(k=>Math.round(Math.sqrt(parseInt(line.slice(i*6+k,i*6+k+2),16)/255)*255));
+        ctx.fillStyle="rgb("+channels.join(",")+")";
+        ctx.globalAlpha=.2;ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha=1;ctx.beginPath();ctx.arc(x,y,2.8,0,Math.PI*2);ctx.fill();
+      }
+    });
+    $("cueName").textContent=data.label+(data.brightness==null?"":" · "+data.brightness+"%");
+    $("beatState").textContent=following && data.label!=="Station break" ? (data.locked?"Live beat":"Score timing") : "";
+  }catch{$("cueName").textContent="Preview disconnected";}
+  finally{setTimeout(previewLights,document.hidden?1500:120);}
+}
 function bind() {
+  $("followRadio").onclick=()=>postMusic({action:"listen"});
+  $("recent").ontoggle=async()=>{
+    if(!$("recent").open)return;
+    const data=await (await fetch("/api/rotation")).json();
+    $("rotation").replaceChildren(...data.plays.slice(0,12).map(r=>{
+      const el=document.createElement("li");
+      el.textContent=r.artist+" — "+r.title+" · "+r.status+(r.bpm?" · "+Math.round(r.bpm)+" BPM":"");
+      return el;
+    }));
+  };
   buildModeRail();
   document.querySelectorAll("#modeRail button").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if(!allowManual())return;
       setModeUI(btn.dataset.mode);
       await pushState({ mode: btn.dataset.mode });
       await pullState();
@@ -2254,6 +2391,7 @@ function bind() {
     await pullState();
   };
   $("btnWhite").onclick = async () => {
+    if(!allowManual())return;
     setModeUI("solid");
     $("color1").value = "#ffffff";
     $("color2").value = "#ffffff";
@@ -2263,6 +2401,7 @@ function bind() {
     await pullState();
   };
   $("btnIdentify").onclick = async () => {
+    if(!allowManual())return;
     setModeUI("solid");
     $("color1").value = "#ff0000";
     $("color2").value = "#00ff00";
@@ -2328,6 +2467,7 @@ function bind() {
   };
   $("musicHold").onclick = async () => {
     const label = $("musicHold").textContent;
+    if(label==="Manual" && !allowManual())return;
     const action = label === "Manual" ? "manual" : label === "Resume show" ? "release" : "listen";
     const body = { action };
     if (action === "listen") body.url = $("musicUrl").value.trim();
@@ -2367,6 +2507,7 @@ async function postMusic(music) {
 }
 
 bind();
+previewLights();
 pullState();
 setInterval(pullState, 1000);
 (function alignLoop() {
@@ -2382,7 +2523,8 @@ window.addEventListener("resize", renderTimeline);
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
-        print(f"[http] {self.address_string()} {fmt % args}")
+        if getattr(self, "path", None) != "/api/preview":
+            print(f"[http] {self.address_string()} {fmt % args}")
 
     def _json(self, code: int, obj: dict) -> None:
         raw = json.dumps(obj).encode("utf-8")
@@ -2414,6 +2556,12 @@ class Handler(BaseHTTPRequestHandler):
             )
             page = page.replace("__MODE_CATEGORY__", json.dumps(MODE_CATEGORY))
             self._html(page)
+            return
+        if path == "/api/preview":
+            self._json(200, _preview)
+            return
+        if path == "/api/rotation":
+            self._json(200, {"plays": _rotation.recent(), "learning": _learn})
             return
         if path == "/api/state":
             with _state_lock:
@@ -2548,9 +2696,25 @@ class Handler(BaseHTTPRequestHandler):
                         _state["arrangement"]["clock"]["follow"] = "measured"
                 elif music_action == "seek":
                     seek_to = _state["music"].get("seek_request")
-                elif music_action in ("set_source", "listen"):
+                elif music_action in ("set_source", "listen") or (
+                    _state["music"].get("source_kind") == "stream"
+                    and (
+                        music_action == "release"
+                        or (
+                            music_action == "set_mode" and music_body.get("mode") == "choreographed"
+                        )
+                    )
+                ):
                     kind = str(_state["music"].get("source_kind") or "")
                     if kind == "stream" and _state["music"].get("autonomous"):
+                        _state["music"].update(
+                            station_track="",
+                            station_show=False,
+                            on_break=False,
+                            finished=False,
+                            auto_show=True,
+                        )
+                        pause_transport(_state["arrangement"], time.perf_counter())
                         stream_url = (
                             str(_state["music"].get("source_label") or "") or BREEZE["stream"]
                         )
@@ -2584,6 +2748,12 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=HTTP_PORT)
     args = parser.parse_args()
     load_config(args.config)
+    if os.getenv("XMAS_LED_AUTOSTART") == "1":
+        apply_music_action(
+            _state["arrangement"], _state["music"], {"action": "listen"}, time.perf_counter(), MODES
+        )
+        FOLLOWER.start_stream(BREEZE["stream"], _publish_follow)
+        _station_wakeup.set()
     _refresh_schedule()
 
     worker = threading.Thread(target=artnet_loop, name="artnet", daemon=True)

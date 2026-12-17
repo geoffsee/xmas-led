@@ -21,6 +21,7 @@ from effects import MODE_CATEGORY, MODE_LABELS, MODES
 from music.choreography import PARTS, SWEEPS
 from music.compile import validate_program
 from music.show import MusicError, prepare_activation
+from music.stage import LEVELS, MOTIONS
 from music.suitability import suitability
 
 DEFAULT_URL = "http://127.0.0.1:8069"
@@ -41,6 +42,7 @@ TOOL_NAMES = (
     "set_sync_offset",
     "inspect_midi",
     "save_choreography",
+    "review_rotation",
 )
 
 
@@ -436,6 +438,16 @@ def tool_definitions() -> list[dict[str, Any]]:
                 "minimum": 0,
                 "description": "Optional exact recording second. Notes stretch between cues.",
             },
+            "role": {
+                "type": "string",
+                "enum": list(LEVELS),
+                "description": "Brightness and build envelope.",
+            },
+            "motion": {
+                "type": "string",
+                "enum": list(MOTIONS),
+                "description": "Beat-synced overlay.",
+            },
             "left": lane,
             "right": lane,
             "speed": {"type": "number", "minimum": 0.1, "maximum": 3},
@@ -728,10 +740,17 @@ def tool_definitions() -> list[dict[str, Any]]:
                 },
             },
         },
+        {
+            "name": "review_rotation",
+            "description": "Read the last 100 radio plays with duration, heard BPM, MIDI match and saved show status.",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
     ]
 
 
 def call_tool(client: ShowClient, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name == "review_rotation":
+        return client._request("GET", path="/api/rotation")
     if name in ("inspect_midi", "save_choreography"):
         return client.author(name, args)
     if name == "get_show_state":

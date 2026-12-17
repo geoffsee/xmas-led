@@ -161,6 +161,29 @@ def adopt_station_track(
         else None
     )
     score_file = ""
+    if prepared and prepared.get("compiler") == "choreography-v1" and track.get("duration"):
+        # The same recording may have a shorter radio edit. Scale all cue
+        # boundaries together instead of cutting off its finale.
+        target = duration_seconds(track["duration"])
+        ratio = target / prepared["duration"]
+        if ratio != 1 and (
+            not 0.8 <= ratio <= 1.2 or any(c["duration"] * ratio <= 1 for c in prepared["clips"])
+        ):
+            prepared = None
+        elif ratio != 1:
+            for clip in prepared["clips"]:
+                end = (clip["start"] + clip["duration"]) * ratio
+                clip["start"] *= ratio
+                clip["duration"] = math.nextafter(end - clip["start"], 0.0)
+            for section in prepared["sections"]:
+                section["start"] *= ratio
+                section["end"] *= ratio
+            for note in prepared["notes"]:
+                note["t"] *= ratio
+            prepared["duration"] = target
+            if prepared["bpm"]:
+                prepared["bpm"] /= ratio
+
     if prepared and prepared.get("clips"):
         show = prepared
         score_file = prepared.get("score_file", "")

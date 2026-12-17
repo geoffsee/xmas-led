@@ -193,6 +193,8 @@ def follow_pcm(
             level = float(features["rms"])
             features["onset"] = 1.0 if level > max(0.05, previous * 1.7) else 0.0
             tempo.push(raw, position, sample_rate)
+            if tempo.phase:
+                features["beat_age"] = tempo.phase[2]
             if tempo.bpm is not None and tempo.confidence >= 0.45:
                 features["bpm"] = tempo.bpm
                 features["bpm_confidence"] = tempo.confidence

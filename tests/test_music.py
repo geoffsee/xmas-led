@@ -329,7 +329,7 @@ class SourceTests(unittest.TestCase):
     def test_breeze_stream_command_is_pcm_and_does_not_open_the_network(self):
         self.assertIn("4900", BREEZE["stream"])
         command = ffmpeg_pcm_command(BREEZE["stream"])
-        self.assertTrue(command[0] == "ffmpeg" or command[0].endswith("ffmpeg"))
+        self.assertRegex(Path(command[0]).name, r"^ffmpeg(?:-[\w.-]+)?(?:\.exe)?$")
         self.assertIn("pipe:1", command)
         self.assertIn(BREEZE["stream"], command)
         self.assertIn("Mozilla/5.0", command)
