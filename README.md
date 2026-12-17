@@ -1,6 +1,5 @@
 # xmas-led
-<img width="1132" height="1177" alt="image" src="https://github.com/user-attachments/assets/c33cef4a-9c1c-4935-88e7-e33425f3c75b" />
-
+<img width="882" height="1145" alt="image" src="https://github.com/user-attachments/assets/515409db-b1a2-412d-966f-ab22b8ae161f" />
 
 Drive addressable LED strips over **Art-Net** (e.g. DMXking LeDMX4 PRO) with a local web UI and an optional Raspberry Pi dusk→dawn schedule.
 
@@ -64,6 +63,7 @@ Tools: `get_show_state`, `list_effects`, `set_effect`, `set_port`, `set_stage`, 
 ```bash
 python3 -m unittest discover -s tests
 ```
+
 
 ## License
 
