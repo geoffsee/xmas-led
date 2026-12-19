@@ -22,6 +22,24 @@
     "timezone": "America/New_York",
     "comment": "EDIT to your site \u2014 default is NYC. Used for sunrise/sunset."
   },
+  "radio": {
+    "name": "105.3 The Breeze",
+    "id": "WNOH",
+    "frequency_mhz": 105.3,
+    "stream_url": "https://stream.revma.ihrhls.com/zc4900",
+    "metadata": {
+      "provider": "iheart",
+      "station_id": 4900,
+      "stream_delay_seconds": 31
+    },
+    "sync": {
+      "provider": "stream",
+      "calibrate_on_start": true,
+      "periodic": true,
+      "interval_minutes": 45,
+      "fallback": "stream"
+    }
+  },
   "schedule": {
     "on_offset_minutes": -20,
     "off_offset_minutes": 20,

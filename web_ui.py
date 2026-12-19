@@ -30,7 +30,6 @@ from music.clock import fresh_clock, resolve_playhead
 from music.director import tick_supervisor
 from music.follow import FOLLOWER
 from music.midi import MidiLibrary
-from music.nowplaying import StreamClock, estimate_stream_time, fetch_current, stream_tags
 from music.rotation import Rotation
 from music.scorepaint import paint_notes
 from music.show import (
@@ -50,6 +49,11 @@ from music.source import BREEZE
 from music.stage import Stage, scene_at
 from music.tempo import BeatLock
 from pi.pixel_output import rgb_bytes
+from radio_sync import clock as fm
+from radio_sync.profile import Profile
+from radio_sync.scheduler import Scheduler
+from radio_sync.station import StreamClock, stream_tags
+from radio_sync.station import current as fetch_current
 from sun import lighting_window
 
 TARGET_IP = "192.168.1.50"
@@ -116,6 +120,7 @@ _fx["hard_blackout_frames"] = 0
 def _snapshot_locked() -> dict:
     now = time.perf_counter()
     snap = dict(_state)
+    snap["radio"] = _radio.public()
     snap["arrangement"] = _arrangement_public(_state["arrangement"])
     snap["music"] = public_music(_state["music"], _state["arrangement"], now)
     return snap
@@ -128,6 +133,12 @@ def _publish_follow(
     now = time.perf_counter()
     with _state_lock:
         music = _state["music"]
+        if (
+            music.get("fm_timing")
+            and music.get("source_kind") == "stream"
+            and not music.get("manual_hold")
+        ):
+            return
         if music.get("manual_hold") or not music.get("autonomous") or music.get("finished"):
             if features is not None and not music.get("manual_hold"):
                 music["features"] = features
@@ -179,22 +190,59 @@ STATION_POLL_SECONDS = 2.0
 _station_wakeup = threading.Event()
 
 
-_stream_clock = StreamClock()
+_default_radio = {
+    "name": BREEZE["name"],
+    "id": "WNOH",
+    "frequency_mhz": 105.3,
+    "stream_url": BREEZE["stream"],
+    "metadata": {
+        "provider": "iheart",
+        "station_id": BREEZE["iheart_id"],
+        "stream_delay_seconds": 31,
+    },
+}
+_profile = Profile.read(_default_radio)
+_radio = Scheduler(_profile)
+_stream_clock = StreamClock(_profile.stream_delay)
 
 
-def _using_breeze() -> bool:
+def _sync_active():
+    return bool(
+        _using_station()
+        and _state.get("streaming")
+        and _state.get("schedule_active")
+        and _state["music"].get("autonomous")
+        and not _state["music"].get("manual_hold")
+    )
+
+
+def _watch_fm():
+    while True:
+        with _state_lock:
+            active = _sync_active()
+        if _radio.run_once(active):
+            _station_wakeup.set()
+        _radio.wake.wait(2)
+        _radio.wake.clear()
+
+
+def _using_station() -> bool:
     music = _state["music"]
-    return music.get("source_kind") == "stream" and music.get("source_label") == BREEZE["stream"]
+    return music.get("source_kind") == "stream" and music.get("source_label") == _profile.stream
 
 
 def _follow_stream_once(history):
     connected = time.perf_counter()
-    with contextlib.closing(stream_tags(BREEZE["stream"])) as tags:
+    with contextlib.closing(stream_tags(_profile.stream)) as tags:
+        saw_tag = False
         for tag in tags:
             with _state_lock:
-                if not _using_breeze():
+                if not _using_station():
                     return
                 now = time.perf_counter()
+                if tag:
+                    tag = dict(tag, observed_transition=saw_tag)
+                    saw_tag = True
                 if _stream_clock.observe(tag, now, history):
                     _station_wakeup.set()
                 if _stream_clock.needs_reconnect(now, connected):
@@ -208,14 +256,14 @@ def _watch_stream_tags() -> None:
     global _stream_clock
     while True:
         with _state_lock:
-            active = _using_breeze()
+            active = _using_station() and _profile.metadata != "json"
             if not active:
-                _stream_clock = StreamClock()
+                _stream_clock = StreamClock(_profile.stream_delay)
         if not active:
             time.sleep(0.5)
             continue
         try:
-            history = fetch_current(timeout=2)
+            history = fetch_current(_profile, timeout=2)
         except Exception:
             history = None
         try:
@@ -228,27 +276,42 @@ def _watch_stream_tags() -> None:
 
 def _refresh_now_playing() -> None:
     with _state_lock:
-        live = _stream_clock.current(time.perf_counter()) if _using_breeze() else None
+        if not _using_station():
+            return
+        timing = _radio.sample(time.time()) if _sync_active() else None
+        source = _state["music"]["source_label"]
+        live = (
+            _stream_clock.current(time.perf_counter()) if _using_station() and not timing else None
+        )
     track = None
     error = ""
     if not live:
         try:
-            track = fetch_current(timeout=2)
+            track = fetch_current(_profile, timeout=2, fresh=bool(timing))
         except Exception as exc:
             error = str(exc)
     with _state_lock:
-        if _state["music"].get("source_kind") != "stream":
+        if not _using_station() or _state["music"]["source_label"] != source:
             return
-        if _using_breeze():
-            # A tag may have arrived while the slower history request ran.
-            live = _stream_clock.current(time.perf_counter())
-            track = live or (estimate_stream_time(track) if track else None)
-            if not track:
-                error = error or "Waiting for fresh station metadata"
-                track = {"title": "Station ID", "artist": "", "track_id": "waiting"}
-        elif not track:
-            _state["music"]["meta_error"] = error
-            return
+        live = _stream_clock.current(time.perf_counter())
+        if not _sync_active():
+            timing = None
+        track, timing = fm.position(_profile, track, live, timing)
+        if not track:
+            error = error or "Waiting for fresh station metadata"
+            track = {"title": "Station ID", "artist": "", "track_id": "waiting"}
+        music = _state["music"]
+        timing = (
+            timing
+            if _using_station() and music.get("autonomous") and not music.get("manual_hold")
+            else None
+        )
+        if bool(music.get("fm_timing")) != bool(timing) and not music.get("manual_hold"):
+            music["station_track"] = ""
+            _beat.reset()
+        music["fm_timing"] = timing
+        if timing:
+            music["features"] = None
         changed = adopt_station_track(
             _state["music"],
             _state["arrangement"],
@@ -263,9 +326,7 @@ def _refresh_now_playing() -> None:
         if track["track_id"] == "waiting":
             _state["music"]["meta_error"] = error
         snapshot = dict(_state["music"])
-        breeze = _using_breeze()
-    if breeze:
-        _rotation.observe(track, snapshot, _MIDI_LIBRARY, _SHOW_CATALOG, _learn)
+    _rotation.observe(track, snapshot, _MIDI_LIBRARY, _SHOW_CATALOG, _learn)
 
 
 def _now_playing_poll() -> None:
@@ -283,13 +344,13 @@ def _now_playing_poll() -> None:
                 _refresh_now_playing()
                 with _state_lock:
                     reconnect = (
-                        _using_breeze()
+                        _using_station()
                         and _state["music"].get("autonomous")
                         and not _state["music"].get("manual_hold")
                     )
                 if reconnect and started >= retry_at and not FOLLOWER.running():
                     retry_at = started + 15
-                    FOLLOWER.start_stream(BREEZE["stream"], _publish_follow)
+                    FOLLOWER.start_stream(_profile.stream, _publish_follow)
             except Exception as exc:
                 with _state_lock:
                     _state["music"]["meta_error"] = str(exc)
@@ -524,9 +585,12 @@ def artnet_loop() -> None:
                     label, level = "Station break", 0.28
                     identity = ("break", label)
                 elif live and music.get("station_show") and arr["playing"]:
-                    ph, beat, locked = _beat.timing(
-                        now_mono, ph, music.get("bpm"), arr["clock"].get("sync_offset", 0)
-                    )
+                    if music.get("fm_timing"):
+                        features = {}
+                    else:
+                        ph, beat, locked = _beat.timing(
+                            now_mono, ph, music.get("bpm"), arr["clock"].get("sync_offset", 0)
+                        )
                     label, level, motion = scene_at(
                         arr["sections"], ph, arrangement_length(arr["clips"])
                     )
@@ -623,9 +687,12 @@ def artnet_loop() -> None:
 
 
 def load_config(path: Path) -> None:
-    if not path.is_file():
-        return
-    cfg = json.loads(path.read_text())
+    global _profile, _radio, _stream_clock
+    cfg = json.loads(path.read_text()) if path.is_file() else {}
+    config = cfg.get("radio", _default_radio)
+    _profile = Profile.read(config)
+    _radio = Scheduler(_profile)
+    _stream_clock = StreamClock(_profile.stream_delay)
     with _state_lock:
         if "target_ip" in cfg:
             _state["target_ip"] = str(cfg["target_ip"])
@@ -1549,6 +1616,12 @@ input[type="range"] {
 #recent li {margin-bottom:.4rem}
 .pill,.music-panel,.music-row,.align,.align-read,.music-url,.broadcast>* {min-width:0;max-width:100%;overflow-wrap:anywhere}
 @media(max-width:540px){.broadcast{grid-template-columns:minmax(0,1fr) 31%;gap:.4rem}.wrap{padding:1rem}.music-url{flex-basis:100%}.music-row button{font-size:.84rem}}
+.radio-sync {border-top:1px solid var(--line);padding-top:.6rem;font-size:.82rem;overflow-wrap:anywhere}
+.radio-sync summary {cursor:pointer;font-weight:700}
+.radio-sync p:empty {display:none}
+.radio-sync .music-row {margin-top:.6rem;flex-wrap:wrap;gap:.65rem}
+.radio-sync [hidden] {display:none}
+.radio-sync input {accent-color:var(--fir)}
 </style>
 </head>
 <body>
@@ -1619,7 +1692,7 @@ input[type="range"] {
 
     <section class="music-panel" aria-label="Radio">
       <div class="music-row">
-        <strong>105.3 The Breeze</strong>
+        <strong id="radioName">Radio</strong>
         <button type="button" data-music-mode="reactive">Reactive</button>
         <button type="button" data-music-mode="ambient">Ambient</button>
         <button type="button" data-music-mode="choreographed">Choreographed</button>
@@ -1627,7 +1700,7 @@ input[type="range"] {
       </div>
       <div class="music-row">
         <input class="music-url" id="musicUrl" type="url" spellcheck="false"
-          value="https://stream.revma.ihrhls.com/zc4900" aria-label="Stream URL" />
+          value="" aria-label="Stream URL" />
         <button type="button" id="musicUse">Use stream</button>
         <label class="mini" for="musicOffset">Offset
           <input class="music-offset" id="musicOffset" type="number" min="-120" max="120" step="0.1" value="0" />
@@ -1648,6 +1721,25 @@ input[type="range"] {
         <p class="align-read" id="alignRead">idle</p>
       </div>
       <p class="music-note" id="musicNote"></p>
+      <details class="radio-sync">
+        <summary>Radio synchronization · <span id="radioClock">Internet stream</span></summary>
+        <div class="music-row">
+          <strong id="radioInput"></strong>
+          <label><input type="checkbox" id="radioEnabled" /> Use receiver timing</label>
+        </div>
+        <p id="radioStats"></p>
+        <div class="music-row" id="radioSchedule">
+          <label><input type="checkbox" id="radioStart" /> Calibrate on start</label>
+          <label><input type="checkbox" id="radioPeriodic" /> <span id="radioInterval"></span></label>
+        </div>
+        <div class="music-row">
+          <button type="button" id="radioTest">Test receiver</button>
+          <button type="button" id="radioRun">Calibrate now</button>
+          <button type="button" id="radioFind">Find inputs</button>
+        </div>
+        <p id="radioStatus" role="status"></p>
+        <p id="radioDevices"></p>
+      </details>
     </section>
 
     <section class="stage">
@@ -2233,12 +2325,41 @@ async function pullState() {
       : `off until ${s.schedule_on || "?"}`;
   }
   const music = s.music || {};
+  const radio = s.radio;
+  const fm = music.fm_timing;
+  const receiver = !["stream","manual"].includes(radio.provider);
+  const clockLabel = !fm ? "Internet stream" : fm.manual_seconds != null ? "Manual offset" : "FM broadcast";
+  $("radioName").textContent = radio.name;
+  $("radioClock").textContent = clockLabel;
+  $("radioInput").textContent = radio.input + (radio.frequency_mhz ? " · " + radio.frequency_mhz + " MHz" : "");
+  $("radioEnabled").disabled = radio.provider === "stream";
+  $("radioEnabled").checked = radio.enabled;
+  $("radioStart").checked = radio.calibrate_on_start;
+  $("radioPeriodic").checked = radio.periodic;
+  $("radioInterval").textContent = "Every " + radio.interval_minutes + " min";
+  $("radioSchedule").hidden = !receiver;
+  $("radioFind").disabled = radio.busy;
+  $("radioTest").disabled = $("radioRun").disabled = !receiver || radio.busy;
+  $("radioTest").textContent = radio.provider==="remote" ? "Test connection" : "Test receiver";
+  $("radioRun").textContent = radio.provider==="remote" && !radio.trigger ? "Refresh timing" : "Calibrate now";
+  $("radioStatus").textContent = radio.status;
+  $("radioDevices").textContent = radio.devices.join(" · ");
+  $("radioStats").textContent = !fm ? (radio.provider==="stream" ? "Choose a receiver in config.json to enable calibration." : "No correction applied") :
+    fm.manual_seconds != null ? "Correction " + fm.manual_seconds + " s" :
+    ["Stream lag " + fm.stream_delay_seconds.toFixed(2) + " s",
+      fm.fm_clock_offset_seconds != null && "History correction " + fm.fm_clock_offset_seconds.toFixed(2) + " s",
+      "Correlation " + fm.confidence.toFixed(3), fm.sections && fm.sections + "/3 sections",
+      Math.max(0,Math.floor(Date.now()/1000 - fm.measured_at)) + " s ago"].filter(Boolean).join(" · ");
+  if (!$("musicUrl").dataset.initialized) {
+    $("musicUrl").value = radio.url;
+    $("musicUrl").dataset.initialized = "1";
+  }
   const song = music.title
     ? music.artist
       ? music.artist + " — " + music.title
       : music.title
     : music.source_kind === "stream"
-      ? "Breeze"
+      ? radio.name
       : "idle";
   const who = music.on_break ? "break" : song;
   const heard = music.features && music.features.bpm ? Math.round(Number(music.features.bpm)) : 0;
@@ -2249,7 +2370,7 @@ async function pullState() {
       ? " · " + chart + " bpm"
       : "";
   following = music.autonomous && !music.manual_hold && music.source_kind==="stream";
-  $("showMode").textContent = music.manual_hold ? "Manual hold" : music.on_break && following ? "Station break" : music.operating_mode + (following ? " · 105.3 FM" : "");
+  $("showMode").textContent = music.manual_hold ? "Manual hold" : music.on_break && following ? "Station break" : music.operating_mode + (following ? " · " + clockLabel : "");
   $("showSong").textContent = following ? (music.on_break ? "Intermission" : music.title || "Tuning in…") : "Radio paused";
   $("showArtist").textContent = following && !music.on_break ? music.artist || "" : "";
   $("followRadio").hidden = !!following && music.operating_mode==="choreographed";
@@ -2469,6 +2590,20 @@ function bind() {
     const url = $("musicUrl").value.trim();
     await postMusic({ action: "set_source", kind: "stream", url, label: url });
   };
+  async function radioCommand(action, value) {
+    try {
+      const response = await fetch("/api/radio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,value})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      $("radioStatus").textContent = data.status;
+    } catch (error) { $("radioStatus").textContent = error.message; }
+  }
+  $("radioFind").onclick = () => radioCommand("discover");
+  $("radioTest").onclick = () => radioCommand("test");
+  $("radioRun").onclick = () => radioCommand("calibrate");
+  $("radioEnabled").onchange = e => radioCommand("enabled",e.target.checked);
+  $("radioStart").onchange = e => radioCommand("calibrate_on_start",e.target.checked);
+  $("radioPeriodic").onchange = e => radioCommand("periodic",e.target.checked);
   $("musicOffsetApply").onclick = async () => {
     await postMusic({ action: "set_offset", seconds: Number($("musicOffset").value) });
   };
@@ -2559,6 +2694,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if path == "/api/radio":
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if self.headers.get_content_type() != "application/json" or not 0 < size <= 512:
+                    raise ValueError("Expected a small JSON command")
+                cmd = json.loads(self.rfile.read(size))
+                if not isinstance(cmd, dict):
+                    raise ValueError("Expected a command")
+                _radio.command(cmd)
+                _station_wakeup.set()
+            except (TypeError, ValueError) as exc:
+                self._json(400, {"error": str(exc)})
+                return
+            self._json(202, _radio.public())
+            return
         if path == "/api/choreography":
             if self.headers.get_content_type() != "application/json":
                 self._json(415, {"error": "JSON required"})
@@ -2598,6 +2748,8 @@ class Handler(BaseHTTPRequestHandler):
             except MusicError as exc:
                 self._json(400, {"error": str(exc)})
                 return
+        if music_action == "listen" and not music_body.get("url"):
+            music_body["url"] = _profile.stream
         preserve_music = music_action in {
             "activate",
             "release",
@@ -2675,6 +2827,8 @@ class Handler(BaseHTTPRequestHandler):
                 except MusicError as exc:
                     self._json(400, {"error": str(exc)})
                     return
+                if not _sync_active():
+                    _state["music"]["fm_timing"] = None
                 if music_action == "activate":
                     candidate = str(_state["music"].get("follow_path") or "")
                     if candidate and Path(candidate).is_file():
@@ -2703,7 +2857,7 @@ class Handler(BaseHTTPRequestHandler):
                         )
                         pause_transport(_state["arrangement"], time.perf_counter())
                         stream_url = (
-                            str(_state["music"].get("source_label") or "") or BREEZE["stream"]
+                            str(_state["music"].get("source_label") or "") or _profile.stream
                         )
                     else:
                         stop_follow = True
@@ -2737,9 +2891,13 @@ def main() -> None:
     load_config(args.config)
     if os.getenv("XMAS_LED_AUTOSTART") == "1":
         apply_music_action(
-            _state["arrangement"], _state["music"], {"action": "listen"}, time.perf_counter(), MODES
+            _state["arrangement"],
+            _state["music"],
+            {"action": "listen", "url": _profile.stream},
+            time.perf_counter(),
+            MODES,
         )
-        FOLLOWER.start_stream(BREEZE["stream"], _publish_follow)
+        FOLLOWER.start_stream(_profile.stream, _publish_follow)
         _station_wakeup.set()
     _refresh_schedule()
 
@@ -2749,6 +2907,7 @@ def main() -> None:
     supervisor.start()
     titles = threading.Thread(target=_now_playing_poll, name="now-playing", daemon=True)
     titles.start()
+    threading.Thread(target=_watch_fm, name="fm-timing", daemon=True).start()
     threading.Thread(target=_watch_stream_tags, name="station-tags", daemon=True).start()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     with _state_lock:

@@ -463,6 +463,7 @@ def public_music(music: dict[str, Any], arrangement: dict[str, Any], now: float)
         "source_label": music.get("source_label") or "",
         "track_id": music.get("track_id") or "",
         "station_elapsed": music.get("station_elapsed"),
+        "fm_timing": music.get("fm_timing"),
         "prepared_id": music.get("prepared_id") or "",
         "score_file": music.get("score_file") or "",
         "on_break": bool(music.get("on_break")),
