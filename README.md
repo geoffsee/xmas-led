@@ -39,13 +39,46 @@ Modes live in the `effects/` package (classic, helix, pair, atmosphere, shows) a
 - **Helix** — spiral, double ribbon, climb/falling ring, bounce, stacked rings, unfurl, drain, tip lantern, peppermint, candy melt, direction reverse
 - **Pair** (side-by-side poles) — twins, counter-rotate, half offset, echo, shared climb/fall, seesaw, color swap, palette lock, braid, mirror wind, joint wipe/breathe/twinkle, marching
 - **Atmosphere** — rain stick, aurora, candle, frost bloom, snow lock, icicle lock, star field, comet/meteor pair, garland sag, color tide, ornament, rainbow helix, plasma pair
-- **Shows** — dusk intro, spin-up, climb bloom, palette tour, weather pass, dawn outro
+- **Shows** — dusk intro, spin-up, climb bloom, palette tour, weather pass, dawn outro, light toss, gravity, collision, curtain reveal, spark fountain, freeze and release, grand finale
 
 Each port can set its own pixel count and Art-Net universe. **Blackout** also clears unused universes 0–3 so controllers that hold the last frame go dark.
 
 Select **Atmosphere → Rain stick** (`rainstick`) for a continuous cascade of
 mint and white beads. New beads fall from the tips while earlier ones bounce
 and fade at the base. The second cane follows slightly behind.
+
+## Paired station shows
+
+Automatic shows give both poles the same movement and beat grid. Light Toss
+hands a highlight across the tips. Gravity alternates the arcs in verses and
+launches them together in choruses. A short fade links phrases, and the
+final burst fits inside its cue even on a shorter radio edit.
+
+The station and rotation learner use MIDI tempo changes and note density
+when available. Without a matching score the station uses a timed template.
+Saved choreography keeps its chosen effects and note routing. Manual mode
+still lets you run independent effects on each port.
+
+### Rehearse without a controller
+
+Run a one-minute demo from the repository root.
+
+```bash
+python3 -m music.rehearse
+```
+
+Open `.cache/rehearsal.html` in a browser. The left pair shows the original
+arrangement and the right pair shows station playback. Click a section to
+jump to it, or choose **Load local audio** to follow a recording on your
+device. The generated page contains rendered frames and song labels. It
+works offline and leaves audio files on your device.
+
+Use `--song` with an artist, title and duration in seconds (45–600).
+Repeat it to add more tracks to the selector. Lower `--fps` to reduce file size.
+
+```bash
+python3 -m music.rehearse --song "Demo" "First Snow" 150 --fps 12
+```
 
 ## Arrangement
 

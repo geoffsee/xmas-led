@@ -16,6 +16,7 @@ from music.catalog import Catalog
 from music.compile import compile_analysis
 from music.identify import note_now_playing, slew
 from music.midi import MidiLibrary, analysis_from_midi
+from music.performance import direct
 from music.show import activate_show, pause_transport
 
 # Fractions of the song. Each span stays longer than the one-second clip floor.
@@ -161,6 +162,7 @@ def adopt_station_track(
         if catalog and music.get("prepared_id")
         else None
     )
+    analysis = None
     score_file = ""
     if prepared and prepared.get("compiler") == "choreography-v1" and track.get("duration"):
         # The same recording may have a shorter radio edit. Scale all cue
@@ -181,6 +183,7 @@ def adopt_station_track(
                 section["end"] *= ratio
             for note in prepared["notes"]:
                 note["t"] *= ratio
+            prepared["beats"] = [b * ratio for b in prepared.get("beats", [])]
             prepared["duration"] = target
             if prepared["bpm"]:
                 prepared["bpm"] /= ratio
@@ -188,12 +191,15 @@ def adopt_station_track(
     if prepared and prepared.get("clips"):
         show = prepared
         score_file = prepared.get("score_file", "")
+        if library and score_file and not show.get("native_duration"):
+            show["native_duration"] = library.saved_duration(score_file)
         duration = duration_seconds(prepared.get("duration") or track.get("duration"))
     else:
         duration = duration_seconds(track.get("duration"))
-        analysis = None
         if library is not None:
-            matched = library.match(str(music.get("artist") or ""), str(music.get("title") or ""))
+            matched = library.match(
+                str(music.get("artist") or ""), str(music.get("title") or ""), duration
+            )
             if matched is not None:
                 analysis = analysis_from_midi(
                     matched, duration, str(music.get("title") or ""), str(music.get("artist") or "")
@@ -212,6 +218,7 @@ def adopt_station_track(
         if music.get("station_track") or not score_file:
             return False
         position = max(0.0, duration - 1.0)
+    performance = direct(show, analysis, allowed_modes)
     activate_show(
         arrangement,
         music,
@@ -219,6 +226,7 @@ def adopt_station_track(
         now,
         allowed_modes,
     )
+    arrangement["performance"] = performance
     music["station_track"] = track_id
     # activate_show seeks to an absolute playhead. Station times are raw
     # positions, so apply the configured offset from the very first frame.

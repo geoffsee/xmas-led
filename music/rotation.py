@@ -2,62 +2,12 @@
 
 import sqlite3
 import time
-from bisect import bisect_left
 from pathlib import Path
 
 from music.breaks import is_break_title
 from music.choreography import author, show_id
 from music.identify import match_show
-
-
-def compose(info):
-    """Pick phrase boundaries and contrast from the actual MIDI density sections."""
-    beats = info["beats"]
-    theme = int(info["recording_id"][-4:], 16)
-    colors = [["c92e34", "099368"], ["99dffc", "254bc2"], ["e5962f", "a01939"]][theme % 3]
-    cues = []
-    for section in info["sections"]:
-        i = bisect_left(beats, section["start"])
-        if i >= len(beats) or info["duration"] - beats[i] < 2:
-            continue
-        if cues and beats[i] - beats[cues[-1]["beat"]] < 3:
-            continue
-        role = section["role"] if cues else "intro"
-        if role not in ("intro", "verse", "build", "chorus", "break", "outro"):
-            role = "verse"
-        if (
-            role == "chorus"
-            and cues
-            and cues[-1]["role"] == "verse"
-            and beats[i] - beats[cues[-1]["beat"]] >= 8
-        ):
-            cues[-1]["role"] = "build"
-        options = {
-            "intro": ("frostbloom", "candle", "twinkle"),
-            "verse": ("braid", "jointbreathe", "climbring", "garlandsag"),
-            "build": ("sharedclimb", "spinup"),
-            "break": ("snowlock", "starfield", "aurora"),
-            "chorus": ("peppermint", "counterrotate", "cometpair", "mirrorwind"),
-            "outro": ("tiplantern", "embers"),
-        }[role]
-        effect = options[(theme + len(cues)) % len(options)]
-        bright = role in ("build", "chorus")
-        cues.append(
-            {
-                "beat": i,
-                "label": section["label"],
-                "left": effect,
-                "right": effect,
-                "colors": colors,
-                "speed": 1.4 if bright else 0.72,
-                "role": role,
-                "motion": ("mirror", "relay", "bounce")[theme % 3] if bright else "off",
-                "parts": "together" if bright else ("split", "answer", "swap")[len(cues) % 3],
-            }
-        )
-    if len(cues) > 2:
-        cues[-1].update(role="finale", sweep="rise", parts="together", label="Finale")
-    return cues[:128]
+from music.phrases import compose
 
 
 class Rotation:
@@ -108,7 +58,7 @@ class Rotation:
             else None
         )
         path = library.match(artist, title)
-        score = path.name if path else ""
+        score = music.get("score_file") or (path.name if path else "")
         status = (
             "saved"
             if catalog.path_for(key).exists() or music.get("prepared_id")
@@ -153,11 +103,11 @@ class Rotation:
             if not catalog.path_for(
                 show_id(row["artist"], row["title"])
             ).exists() and not match_show(catalog, row["artist"], row["title"]):
-                info = author("inspect_midi", args, library, catalog)
+                info = author("inspect_midi", args, library, catalog, generated=True)
                 cues = compose(info)
                 if not cues:
                     raise ValueError("Empty score")
-                author("save_choreography", dict(args, cues=cues), library, catalog)
+                author("save_choreography", dict(args, cues=cues), library, catalog, generated=True)
                 status = "generated"
         except ValueError:
             status = "needs review"

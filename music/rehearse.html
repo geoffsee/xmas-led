@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two poles · Rehearsal</title>
+<style>
+*{box-sizing:border-box}body{color:#f6f6ee;background:radial-gradient(ellipse at top,#163a40,#050d19 70%);font:15px system-ui;margin:0;min-height:100vh}
+main{width:min(92vw,820px);margin:auto;padding:4vh 0}
+header,footer,.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font:italic 34px Georgia;margin:6px 0}
+small,b{color:#87e4cf;letter-spacing:.13em;font-size:11px;text-transform:uppercase}
+canvas{width:100%;height:min(50vh,54vw,480px);display:block}
+#labels{display:flex;text-align:center;margin-top:24px}b{width:50%}b:first-child{color:#9aa8c2}
+select,label,button{background:#102634;color:white;padding:10px 15px;border-radius:24px;border:1px solid #335467;max-width:100%;font:inherit;cursor:pointer}
+button{background:#92ecd1;color:#08232d;font-weight:bold;min-width:90px}
+output{font-variant-numeric:tabular-nums}#timeline{display:flex;gap:2px;margin-top:8px}#timeline button{border:0;border-radius:3px;height:12px;min-width:0;padding:0;background:#497481}
+#timeline .chorus,#timeline .finale{background:#65bda4}#timeline button.active{background:#fff4bc}
+#seek{width:100%;accent-color:#92ecd1;margin:9px 0 18px}p{font-size:13px;color:#abc5d3}
+</style>
+<main><header><div><small>Two poles · rehearsal</small><h1 id="artist"></h1></div><select id="songs" aria-label="Song"></select></header>
+<div id="labels"><b>Original arrangement</b><b>Station playback</b></div>
+<canvas width="1200" height="700" aria-label="Side by side synchronized LED previews"></canvas>
+<div class="row"><span id="cue"></span><output></output></div>
+<div id="timeline"></div><input id="seek" type="range" aria-label="Position" min="0" step=".01">
+<footer><button id="play">Play</button><button id="choose">Load local audio</button><input hidden id="file" type="file" accept="audio/*"></footer>
+<p id="hint"></p></main>
+<script>
+const library=__DATA__, $=id=>document.getElementById(id), c=document.querySelector('canvas'),g=c.getContext('2d'),audio=new Audio()
+let song,t=0,last,playing=false,frames,raf
+const time=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0')
+const lights=document.createElement('canvas')
+lights.width=c.width;lights.height=c.height
+const ctx=lights.getContext('2d')
+function draw(){
+ const offset=Math.min(Math.ceil(song.duration*song.fps)-1,Math.floor(t*song.fps))*897
+ ctx.clearRect(0,0,c.width,c.height)
+ frames.forEach((data,k)=>{
+  let p=offset
+  for(let j=0;j<2;j++) for(let i=0;i<150-j;i++){
+   const a=Math.max(0,i-104)*Math.PI/(45-j)
+   const x=300+600*k+(j?1:-1)*(83+66*(1-Math.cos(a)))
+   const y=640-Math.min(i,104)*4.8-66*Math.sin(a)
+   ctx.fillStyle='rgb('+[0,1,2].map(i=>Math.max(10,Math.round(255*Math.pow(data.charCodeAt(p+i)/255,.7)))).join(',')+')'
+   ctx.beginPath();ctx.arc(x,y,3.6,0,Math.PI*2);ctx.fill();p+=3
+  }
+ })
+ g.clearRect(0,0,c.width,c.height)
+ const scale=Math.min(c.clientWidth/c.width,c.clientHeight/c.height)
+ const w=c.clientWidth/scale,h=c.clientHeight/scale
+ g.save();g.translate(600,350);g.scale(1200/w,700/h);g.translate(-600,-350)
+ for(const radius of [18,6,0]){g.filter=radius?'blur('+radius+'px)':'none';g.drawImage(lights,0,0)}
+ g.restore()
+ $('seek').value=t
+ document.querySelector('output').textContent=time(t)+' / '+time(song.duration)
+ const index=Math.max(0,song.sections.findLastIndex(s=>s.start<=t))
+ const s=song.sections[index]
+ $('cue').textContent=s.label+'  ·  '+s.look
+ Array.from($('timeline').children).forEach((b,i)=>b.classList.toggle('active',i===index))
+}
+function stop(){playing=false;cancelAnimationFrame(raf);audio.pause();$('play').textContent='Play'}
+function jump(v){t=v;if(audio.src)audio.currentTime=v;last=performance.now();draw()}
+function tick(now){
+ if(!playing)return
+ t=audio.src?audio.currentTime:t+(now-last)/1000;last=now
+ if(t>=song.duration||audio.ended){t=Math.min(t,song.duration);stop()}
+ draw();if(playing)raf=requestAnimationFrame(tick)
+}
+function load(){
+ stop();if(audio.src){URL.revokeObjectURL(audio.src);audio.removeAttribute('src');audio.load()}
+ $('file').value='';song=library[+$('songs').value];frames=[atob(song.before),atob(song.after)]
+ $('artist').textContent=song.artist;$('seek').max=song.duration
+ $('timeline').replaceChildren()
+ for(const s of song.sections){
+  const button=document.createElement('button');button.style.flex=s.end-s.start;button.title=s.label+' · '+time(s.start)
+  button.setAttribute('aria-label',button.title);button.className=s.role;button.onclick=()=>jump(s.start);$('timeline').append(button)
+ }
+ $('hint').textContent='Choose a section to jump. Optional audio stays on this device.'
+ jump(0)
+}
+library.forEach((s,i)=>$('songs').add(new Option(s.title,i)))
+$('songs').onchange=load
+$('seek').oninput=e=>jump(+e.target.value)
+$('play').onclick=async()=>{
+ if(playing)return stop()
+ if(t>=song.duration||audio.ended)jump(0)
+ if(audio.src)try{await audio.play()}catch{ $('hint').textContent='Unable to play audio. Choose another file.';return }
+ playing=true;last=performance.now();$('play').textContent='Pause';raf=requestAnimationFrame(tick)
+}
+$('choose').onclick=()=>$('file').click()
+$('file').onchange=e=>{
+ const f=e.target.files[0];if(!f)return
+ stop();if(audio.src)URL.revokeObjectURL(audio.src)
+ if(audio.src)URL.revokeObjectURL(audio.src)
+ audio.src=URL.createObjectURL(f);$('hint').textContent=f.name;audio.onloadedmetadata=()=>jump(0)
+}
+window.onresize=draw;load()
+</script></html>

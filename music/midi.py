@@ -93,9 +93,11 @@ class MidiLibrary:
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root)
+        self._durations = {}
         self._files: list[tuple[str, list[str], Path]] = []
 
     def scan(self) -> int:
+        self._durations.clear()
         self._files = []
         if not self.root.is_dir():
             return 0
@@ -109,7 +111,23 @@ class MidiLibrary:
             self._files.append((compact_title(path.stem), content_words(path.stem), path))
         return len(self._files)
 
-    def match(self, artist: str, title: str) -> Path | None:
+    def native_duration(self, path):
+        if path not in self._durations:
+            try:
+                self._durations[path] = (read_score(path, duration_only=True) or {}).get(
+                    "duration", 0
+                )
+            except (OSError, struct.error):
+                self._durations[path] = 0
+        return self._durations[path]
+
+    def saved_duration(self, name):
+        self._rescan_if_changed()
+        return next(
+            (self.native_duration(path) for _, _, path in self._files if path.name == name), 0
+        )
+
+    def match(self, artist: str, title: str, duration: float = 0) -> Path | None:
         """The file whose name is the station title, preferring the artist's name."""
         self._rescan_if_changed()
         forms = title_forms(title)
@@ -122,7 +140,7 @@ class MidiLibrary:
         ]
         parts = content_words(title)
         part_len = sum(len(word) for word in parts)
-        best: tuple[tuple[int, int, float], Path] | None = None
+        best: tuple[tuple[int, int, float, float], Path] | None = None
         for stem, words, path in self._files:
             matched = max((len(form) for form in forms if form in stem), default=0)
             if part_len >= 8 and _ordered(parts, words):
@@ -134,7 +152,13 @@ class MidiLibrary:
             artist_hit = 1 if any(word in stem for word in artist_words) else 0
             ratio = matched / max(1, len(stem))
             # A longer title hit beats a short shared word. Artist, then tightness.
-            rank = (artist_hit, matched, ratio)
+            fit = 0.0
+            if duration:
+                native = self.native_duration(path)
+                if not native:
+                    continue
+                fit = min(native, duration) / max(native, duration)
+            rank = (artist_hit, matched, fit, ratio)
             if best is None or rank > best[0]:
                 best = (rank, path)
         return None if best is None else best[1]
@@ -175,7 +199,7 @@ def _seconds(tick: int, tempos: list[tuple[int, int]], division: int) -> float:
     return acc
 
 
-def read_score(path: str | Path) -> dict[str, Any] | None:
+def read_score(path: str | Path, *, duration_only=False) -> dict[str, Any] | None:
     """Note-on times, a tempo, and the score duration. None when the file is unusable."""
     raw = Path(path).read_bytes()
     if len(raw) < 14 or raw[:4] != b"MThd":
@@ -247,21 +271,32 @@ def read_score(path: str | Path) -> dict[str, Any] | None:
                 break
     if not onsets or end_tick <= 0:
         return None
-    tempos.sort()
+    tempos.sort(key=lambda change: change[0])
+    duration = _seconds(end_tick, tempos, division)
+    if duration < 8 or len(onsets) < 8:
+        return None
+    if duration_only:
+        return {"duration": duration}
     notes = [
         (_seconds(tick, tempos, division), pitch, velocity, channel)
         for tick, pitch, velocity, channel in onsets
     ]
     times = [item[0] for item in notes]
-    duration = _seconds(end_tick, tempos, division)
-    if duration < 8 or len(times) < 8:
-        return None
     first_us = 500_000
     for tick, us in tempos:
         if tick == 0:
             first_us = us
     bpm = 60_000_000 / first_us
-    return {"onsets": times, "notes": notes, "duration": duration, "bpm": bpm}
+    return {
+        "onsets": times,
+        "notes": notes,
+        "duration": duration,
+        "bpm": bpm,
+        "beats": [
+            _seconds(t, tempos, division)
+            for t in range(0, min(end_tick, division * 2000), division)
+        ],
+    }
 
 
 def _sections(onsets: list[float], duration: float) -> list[dict[str, Any]]:
@@ -488,15 +523,11 @@ def analysis_from_midi(
         sections[0]["start"] = 0.0
         sections[-1]["end"] = round(target, 4)
     bpm = float(score["bpm"])
-    beat = 60.0 / bpm if bpm else 0.5
-    beats: list[float] = []
-    cursor = 0.0
-    while cursor < target - 0.01 and len(beats) < 2000:
-        beats.append(round(cursor, 4))
-        cursor += beat * scale
+    beats = [round(t * scale, 4) for t in score["beats"] if t * scale < target - 0.01]
     notes = perform(list(score.get("notes") or []), scale, target)
     return {
         "confidence": 0.86,
+        "native_duration": native,
         "partial": False,
         "recording": {
             "title": title,

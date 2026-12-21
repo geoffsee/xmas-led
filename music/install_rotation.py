@@ -23,7 +23,7 @@ def main():
             print(f"Keeping {name}")
             continue
         try:
-            result = author("save_choreography", song, library, catalog)
+            result = author("save_choreography", song, library, catalog, legacy_grid=True)
         except ValueError as exc:
             print(f"Skipped {name} ({exc})")
             failures += 1

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from effects.atmosphere import frostbloom, snowlock
+from effects.duet import RENDERERS as DUETS
 from effects.helpers import (
     RED,
     SAPPHIRE,
@@ -72,6 +73,7 @@ def dawnoutro(n, tt, s, port_idx, solid_rgb, fx, rng):
 
 
 RENDERERS = {
+    **DUETS,
     "duskintro": duskintro,
     "spinup": spinup,
     "climbbloom": climbbloom,

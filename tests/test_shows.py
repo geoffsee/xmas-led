@@ -17,6 +17,13 @@ class ShowsContractTests(unittest.TestCase):
             "palettetour",
             "weatherpass",
             "dawnoutro",
+            "lighttoss",
+            "gravity",
+            "collision",
+            "curtain",
+            "fountain",
+            "freeze",
+            "grandfinale",
         }
         self.assertEqual(set(RENDERERS), expected)
 

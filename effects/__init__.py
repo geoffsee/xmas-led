@@ -13,6 +13,7 @@ import random
 from collections.abc import Callable
 
 from effects import atmosphere, classic, helix, pair, shows
+from effects.duet import GESTURES
 from effects.helpers import Rgb, fresh_fx
 from pi.pixel_output import without_orange
 
@@ -90,6 +91,7 @@ MODE_META: tuple[tuple[str, str], ...] = (
     ("palettetour", "Palette tour"),
     ("weatherpass", "Weather pass"),
     ("dawnoutro", "Dawn outro"),
+    *GESTURES.items(),
 )
 
 MODES: tuple[str, ...] = tuple(m for m, _ in MODE_META)

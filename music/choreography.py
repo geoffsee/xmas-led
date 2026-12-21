@@ -90,10 +90,16 @@ def _compose(analysis, cues):
         events=[],
         audio_path="",
         cues=cues,
+        native_duration=analysis.get("native_duration"),
+        beats=[],
     )
     notes = []
     for i, cue in enumerate(cues):
         start, end = times[i : i + 2]
+        show["beats"].extend(
+            start + (b - grid[i]) * (end - start) / (grid[i + 1] - grid[i])
+            for b in beats[cue["beat"] : cues[i + 1]["beat"] if i + 1 < len(cues) else None]
+        )
         show["sections"].append(
             {
                 "label": _text(cue, "label"),
@@ -164,16 +170,21 @@ def _compose(analysis, cues):
     return show
 
 
-def author(action, args, library, catalog):
+def author(action, args, library, catalog, *, generated=False, legacy_grid=False):
     artist, title = _text(args, "artist"), _text(args, "title")
     key = show_id(artist, title)
-    path = library.match(artist, title)
+    duration = _number(args["duration"], 45, 600, "duration") if "duration" in args else 0
+    path = library.match(artist, title, duration if generated else 0)
     if not path:
         raise ValueError("No matching MIDI in the controller library")
-    duration = _number(args["duration"], 45, 600, "duration") if "duration" in args else 0
     analysis = analysis_from_midi(path, duration, title, artist)
     if not analysis or not analysis["beats"]:
         raise ValueError("Could not read the MIDI grid")
+    if legacy_grid:
+        # The packaged sheets were numbered against a constant initial tempo.
+        span = analysis["recording"]["duration"]
+        step = 60 / analysis["tempo"]["bpm"] * span / analysis["native_duration"]
+        analysis["beats"] = [round(i * step, 4) for i in range(2000) if i * step < span - 0.01]
     summary = {
         "artist": artist,
         "title": title,
@@ -194,6 +205,8 @@ def author(action, args, library, catalog):
         raise ValueError("Unknown authoring action")
     show = _compose(analysis, args.get("cues"))
     show.update(recording_id=key, score_file=path.name, compiler="choreography-v1")
+    if generated:
+        show["generated"] = True
     result = dict(summary, sections=show["sections"], notes=len(show["notes"]), saved=False)
     if type(args.get("preview", False)) is not bool or type(args.get("replace", False)) is not bool:
         raise ValueError("preview and replace must be booleans")

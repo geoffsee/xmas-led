@@ -22,7 +22,7 @@ from arrangement import (
     normalize_clips,
     resolve_clip,
 )
-from effects import MODE_CATEGORY, MODE_GROUPS, MODE_META, MODES, fresh_fx, render_effect
+from effects import MODE_CATEGORY, MODE_GROUPS, MODE_META, MODES, fresh_fx
 from music.auto import adopt_station_track
 from music.catalog import Catalog
 from music.choreography import author
@@ -30,8 +30,8 @@ from music.clock import fresh_clock, resolve_playhead
 from music.director import tick_supervisor
 from music.follow import FOLLOWER
 from music.midi import MidiLibrary
+from music.performance import render_port, station_scene, tempo_at
 from music.rotation import Rotation
-from music.scorepaint import paint_notes
 from music.show import (
     MusicError,
     apply_music_action,
@@ -46,7 +46,7 @@ from music.show import (
     stop_transport,
 )
 from music.source import BREEZE
-from music.stage import Stage, scene_at
+from music.stage import Stage
 from music.tempo import BeatLock
 from pi.pixel_output import rgb_bytes
 from radio_sync import clock as fm
@@ -578,6 +578,7 @@ def artnet_loop() -> None:
                     and not music.get("manual_hold")
                     and music.get("auto_show")
                 )
+                directed = None
                 identity = None
                 label = music["operating_mode"].title()
                 level, motion, beat, locked = 1.0, "off", 0.0, False
@@ -589,12 +590,19 @@ def artnet_loop() -> None:
                         features = {}
                     else:
                         ph, beat, locked = _beat.timing(
-                            now_mono, ph, music.get("bpm"), arr["clock"].get("sync_offset", 0)
+                            now_mono,
+                            ph,
+                            tempo_at(arr, ph, music.get("bpm")),
+                            arr["clock"].get("sync_offset", 0),
                         )
-                    label, level, motion = scene_at(
-                        arr["sections"], ph, arrangement_length(arr["clips"])
+                    label, level, motion, beat, directed = station_scene(
+                        arr, ph, arrangement_length(arr["clips"]), features, beat, locked
                     )
-                    identity = (music["station_track"], label)
+                    identity = (
+                        music["station_track"],
+                        label,
+                        directed["section"]["start"] if directed else None,
+                    )
                 plans = ports_for_frame(
                     manual_mode=mode,
                     base_speed=float(speed),
@@ -638,11 +646,7 @@ def artnet_loop() -> None:
                             if effect_time is not None
                             else time.perf_counter() - _fx["t0"]
                         )
-                        frame = render_effect(
-                            plan["mode"], pixels, t, plan["speed"], idx, solid, fx=_fx
-                        )
-                        if effect_time is not None and notes:
-                            paint_notes(frame, notes, float(effect_time), port_idx=idx)
+                        frame = render_port(plan, pixels, t, idx, solid, _fx, notes, directed)
                     active = identity if want_output and p.get("enabled", True) else None
                     frame = stage.paint(frame, idx, active, now_mono, level, motion, beat)
                     if now_mono >= preview_due:
