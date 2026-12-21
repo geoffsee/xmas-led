@@ -17,6 +17,7 @@ from effects.helpers import (
     scale,
     smoothstep,
 )
+from effects.rainstick import rainstick
 
 
 def aurora(n, tt, s, port_idx, solid_rgb, fx, rng):
@@ -253,4 +254,5 @@ RENDERERS = {
     "ornament": ornament,
     "rainbowhelix": rainbowhelix,
     "plasmapair": plasmapair,
+    "rainstick": rainstick,
 }

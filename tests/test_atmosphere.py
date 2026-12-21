@@ -26,6 +26,7 @@ class AtmosphereContractTests(unittest.TestCase):
             "ornament",
             "rainbowhelix",
             "plasmapair",
+            "rainstick",
         }
         self.assertEqual(set(RENDERERS), expected)
 
