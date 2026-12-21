@@ -58,6 +58,10 @@ manual offsets, USB line input, RTL-SDR, SoapySDR and remote timing over HTTPS.
 The default follows the internet stream. Configure the `radio` block in
 `config.json` to follow a different station or the local FM broadcast.
 
+With a dedicated RTL-SDR, select **Listen live** beside the station name to
+hear the same receiver used for calibration. See [live listening and HD Radio](radio_sync/README.md#listen-live)
+for HD1 preference, analog fallback and continuous calibration.
+
 Christmas scores ship in [`Christmas-MIDI.tar.zst`](Christmas-MIDI.tar.zst): 527 Standard MIDI files and a `_manifest.json` index. Unpack them into `midi/` next to `web_ui.py`. That folder is the library. Set `XMAS_LED_MIDI` to use a different directory. Decoding the stream needs `ffmpeg` on `PATH`, or the `imageio-ffmpeg` package.
 
 ```bash

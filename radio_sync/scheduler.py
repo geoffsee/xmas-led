@@ -10,7 +10,13 @@ from .remote import fetch
 class Scheduler:
     def __init__(self, profile):
         self.profile = profile
+        self.live = None
+        if profile.provider == "rtl_sdr":
+            from .live import LiveFM
+
+            self.live = LiveFM(profile)
         self.reading = None
+        self.reading_source = None
         self.enabled = profile.provider != "stream"
         self.start = profile.sync.get("calibrate_on_start", True)
         self.periodic = profile.sync.get("periodic", True)
@@ -30,6 +36,8 @@ class Scheduler:
             return None
         if self.profile.provider == "manual":
             return {"manual_seconds": self.profile.sync["offset_seconds"]}
+        if self.live and self.live.source != self.reading_source:
+            return None
         return verified(self.reading, now, self.profile)
 
     def public(self):
@@ -40,6 +48,10 @@ class Scheduler:
                 "frequency_mhz": p.frequency,
                 "url": p.stream,
                 "provider": p.provider,
+                "listen": self.live is not None,
+                "broadcast": self.live.source if self.live else None,
+                "checking_hd": bool(self.live and self.live.probing),
+                "prefer_hd": bool(self.live and p.sync.get("prefer_hd")),
                 "trigger": bool(p.sync.get("trigger")),
                 "enabled": self.enabled,
                 "busy": self.busy,
@@ -121,15 +133,19 @@ class Scheduler:
         else:
             from .receivers import receive
 
+            def capture(seconds=24):
+                if self.live:
+                    return self.live.capture(seconds)
+                return receive(p, seconds)
+
             if action == "test":
                 import numpy as np
 
-                _, audio = receive(p, 3)
+                _, audio = capture(3)
                 return None, f"Input RMS {np.std(audio):.4f} · peak {np.max(np.abs(audio)):.4f}"
-            from .calibration import measure, measure_stream
+            from .calibration import measure_local
 
-            calibrate = measure if p.metadata == "iheart" else measure_stream
-            raw = calibrate(p, lambda wait: receive(p))
+            raw = measure_local(p, lambda wait: capture())
             message = "Calibration complete"
         result = verified(raw, time.time(), p)
         if not result:
@@ -153,6 +169,8 @@ class Scheduler:
             self.status = message
             if result:
                 previous = self.reading
+                if self.live:
+                    self.reading_source = self.live.captured_source
                 self.reading = result
                 if self.profile.provider == "remote" and (
                     not previous or result["measured_at"] != previous["measured_at"]

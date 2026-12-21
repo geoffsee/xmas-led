@@ -1616,6 +1616,21 @@ input[type="range"] {
 #recent li {margin-bottom:.4rem}
 .pill,.music-panel,.music-row,.align,.align-read,.music-url,.broadcast>* {min-width:0;max-width:100%;overflow-wrap:anywhere}
 @media(max-width:540px){.broadcast{grid-template-columns:minmax(0,1fr) 31%;gap:.4rem}.wrap{padding:1rem}.music-url{flex-basis:100%}.music-row button{font-size:.84rem}}
+#fmListen {
+  font:600 .82rem "Public Sans",system-ui,sans-serif;
+  border:1px solid var(--fir);
+  border-radius:999px;
+  background:var(--fir);
+  color:white;
+  padding:.55rem .9rem;
+  cursor:pointer;
+}
+#fmListen:hover {background:var(--fir-hot)}
+#fmListen[aria-pressed="true"] {background:var(--paper);color:var(--fir)}
+#fmMonitor {background:rgba(255,255,255,.38);border:1px solid var(--line);border-radius:12px}
+#fmMonitor:not([hidden]), #fmMonitor label:not([hidden]) {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+#fmMonitor {font-size:.85rem;padding:.55rem .75rem;justify-content:space-between}
+#fmMonitor input {accent-color:var(--fir);width:8rem}
 .radio-sync {border-top:1px solid var(--line);padding-top:.6rem;font-size:.82rem;overflow-wrap:anywhere}
 .radio-sync summary {cursor:pointer;font-weight:700}
 .radio-sync p:empty {display:none}
@@ -1693,10 +1708,16 @@ input[type="range"] {
     <section class="music-panel" aria-label="Radio">
       <div class="music-row">
         <strong id="radioName">Radio</strong>
+        <button type="button" id="fmListen" hidden aria-pressed="false">▶ Listen live</button>
         <button type="button" data-music-mode="reactive">Reactive</button>
         <button type="button" data-music-mode="ambient">Ambient</button>
         <button type="button" data-music-mode="choreographed">Choreographed</button>
         <button type="button" data-music-mode="off">Off</button>
+      </div>
+      <div id="fmMonitor" hidden>
+        <audio id="fmAudio" preload="none"></audio>
+        <span id="fmMessage" role="status"></span>
+        <label>Volume <input type="range" min="0" max="100" value="65" id="fmVolume" /></label>
       </div>
       <div class="music-row">
         <input class="music-url" id="musicUrl" type="url" spellcheck="false"
@@ -2330,13 +2351,22 @@ async function pullState() {
   const receiver = !["stream","manual"].includes(radio.provider);
   const clockLabel = !fm ? "Internet stream" : fm.manual_seconds != null ? "Manual offset" : "FM broadcast";
   $("radioName").textContent = radio.name;
+  $("fmListen").hidden = !radio.listen;
+  const broadcast = radio.checking_hd ? "Checking HD1…" :
+    radio.broadcast || (radio.prefer_hd ? "HD1 preferred" : "Analog FM");
+  if ($("fmAudio").hasAttribute("src")) {
+    $("fmMessage").textContent = radio.checking_hd ? broadcast :
+      ($("fmAudio").readyState >= 2 ? "Live · " + broadcast : "Connecting to the FM receiver…");
+  }
   $("radioClock").textContent = clockLabel;
-  $("radioInput").textContent = radio.input + (radio.frequency_mhz ? " · " + radio.frequency_mhz + " MHz" : "");
+  $("radioInput").textContent = radio.input + (radio.frequency_mhz ? " · " + radio.frequency_mhz + " MHz" : "")
+    + (radio.listen ? " · " + broadcast : "");
   $("radioEnabled").disabled = radio.provider === "stream";
   $("radioEnabled").checked = radio.enabled;
   $("radioStart").checked = radio.calibrate_on_start;
   $("radioPeriodic").checked = radio.periodic;
-  $("radioInterval").textContent = "Every " + radio.interval_minutes + " min";
+  $("radioInterval").textContent = radio.listen && radio.interval_minutes === 1
+    ? "Continuous calibration" : "Every " + radio.interval_minutes + " min";
   $("radioSchedule").hidden = !receiver;
   $("radioFind").disabled = radio.busy;
   $("radioTest").disabled = $("radioRun").disabled = !receiver || radio.busy;
@@ -2590,6 +2620,39 @@ function bind() {
     const url = $("musicUrl").value.trim();
     await postMusic({ action: "set_source", kind: "stream", url, label: url });
   };
+  const fmAudio = $("fmAudio");
+  function stopListening(message = "") {
+    $("fmListen").setAttribute("aria-pressed", "false");
+    $("fmListen").textContent = "▶ Listen live";
+    $("fmMessage").textContent = message;
+    $("fmMonitor").hidden = !message;
+    $("fmVolume").parentElement.hidden = true;
+    fmAudio.removeAttribute("src");
+    fmAudio.load();
+  }
+  $("fmVolume").oninput = () => { fmAudio.volume = $("fmVolume").value / 100; };
+  $("fmListen").onclick = () => {
+    if (fmAudio.hasAttribute("src")) return stopListening();
+    $("fmListen").setAttribute("aria-pressed", "true");
+    $("fmListen").textContent = "■ Stop listening";
+    $("fmMonitor").hidden = false;
+    $("fmVolume").parentElement.hidden = false;
+    $("fmMessage").textContent = "Connecting to the FM receiver…";
+    fmAudio.volume = $("fmVolume").value / 100;
+    fmAudio.src = "/api/radio/live.mp3";
+    fmAudio.play().catch(error => {
+      if (error.name !== "AbortError" && fmAudio.hasAttribute("src"))
+        stopListening("FM unavailable. Try again.");
+    });
+  };
+  fmAudio.onended = fmAudio.onerror = () => {
+    if (fmAudio.hasAttribute("src")) stopListening("FM disconnected. Try again.");
+  };
+  fmAudio.onpause = () => {
+    if (fmAudio.paused && fmAudio.hasAttribute("src")) stopListening();
+  };
+  window.addEventListener("pagehide", () => stopListening());
+
   async function radioCommand(action, value) {
     try {
       const response = await fetch("/api/radio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,value})});
@@ -2678,6 +2741,28 @@ class Handler(BaseHTTPRequestHandler):
             )
             page = page.replace("__MODE_CATEGORY__", json.dumps(MODE_CATEGORY))
             self._html(page)
+            return
+        if path == "/api/radio/live.mp3":
+            if not _radio.live:
+                self.send_error(404)
+                return
+            with contextlib.closing(_radio.live.mp3()) as stream:
+                try:
+                    first = next(stream)
+                except (OSError, RuntimeError, StopIteration, ImportError):
+                    self.send_error(503, "FM audio unavailable")
+                    return
+                self.connection.settimeout(5)
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/mpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                with contextlib.suppress(OSError):
+                    self.wfile.write(first)
+                    for packet in stream:
+                        self.wfile.write(packet)
             return
         if path == "/api/preview":
             self._json(200, _preview)

@@ -204,6 +204,56 @@ class ReceiverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             estimate(ref, 70, fm, [], profile())
 
+    def test_stalled_history_uses_audio_lag_only_after_transition(self):
+        from radio_sync import calibration
+
+        p = Profile.read(
+            dict(
+                BASE,
+                metadata={"provider": "iheart", "station_id": 42},
+                sync={"provider": "rtl_sdr"},
+            )
+        )
+        row = {"startTime": 100, "trackDuration": 120}
+        with (
+            patch.object(calibration, "history", return_value=[row]),
+            patch.object(calibration.time, "time", return_value=300),
+            patch.object(calibration, "measure_stream", return_value=SAMPLE) as audio,
+            patch.object(calibration, "measure") as full,
+        ):
+            timing = calibration.measure_local(p, None)
+            audio.assert_called_once_with(p, None)
+            full.assert_not_called()
+            row["startTime"] = 290
+            calibration.measure_local(p, None)
+            full.assert_called_once_with(p, None)
+        live = dict(TRACK, station_music=True)
+        self.assertIsNone(position(p, None, live, timing)[1])
+        live["observed_transition"] = True
+        track, applied = position(p, None, live, timing)
+        self.assertEqual(applied, timing)
+        self.assertEqual(track["elapsed"], live["elapsed"] + timing["stream_delay_seconds"])
+
+    def test_waveform_confirmation_requires_unique_aligned_sections(self):
+        import numpy as np
+
+        from radio_sync.correlation import waveform_match
+
+        rng = np.random.default_rng(13)
+        web = rng.normal(size=12000 * 30)
+        fm = web[36000:180000] + rng.normal(size=144000) * 0.7
+        delay, quality, sections = waveform_match(fm, web, 3.01)
+        self.assertAlmostEqual(delay, 3, places=3)
+        self.assertGreater(quality, 0.34)
+        self.assertEqual(sections, 3)
+        with self.assertRaises(ValueError):
+            waveform_match(fm, web, 4)
+        with self.assertRaises(ValueError):
+            waveform_match(fm, np.tile(web, 2), 3)
+        fm[48000:] = rng.normal(size=96000)
+        with self.assertRaises(ValueError):
+            waveform_match(fm, web, 3)
+
     def test_audio_and_overflow(self):
         import numpy as np
 
@@ -227,6 +277,7 @@ class ReceiverTests(unittest.TestCase):
         from radio_sync.receivers import receive
 
         driver = MagicMock()
+        driver.SoapySDRKwargs.side_effect = dict
         radio = driver.Device.return_value
         radio.getNumChannels.return_value = 2
         radio.getSampleRate.return_value = 2000000
@@ -235,8 +286,9 @@ class ReceiverTests(unittest.TestCase):
         with patch.dict(sys.modules, SoapySDR=driver):
             for provider in ("rtl_sdr", "soapy_sdr"):
                 with self.assertRaises(RuntimeError):
-                    receive(profile(provider, gain_db=35), 1)
+                    receive(profile(provider, gain_db=35, device={"serial": "00123"}), 1)
             self.assertEqual(radio.closeStream.call_count, 2)
             self.assertEqual(radio.deactivateStream.call_count, 2)
             self.assertEqual(driver.Device.call_args_list[0].args[0]["driver"], "rtlsdr")
+            self.assertEqual(driver.Device.call_args_list[0].args[0]["serial"], "00123")
             self.assertEqual(radio.setGain.call_args.args[2], 35)

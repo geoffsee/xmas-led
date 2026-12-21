@@ -89,6 +89,61 @@ The test opens the configured input for three seconds and reports levels.
 The standalone calibrate command prints a result for diagnostics. The UI
 manages its own cache. Avoid running two captures against the same device.
 
+## Listen live
+
+For a dedicated RTL-SDR, replace `radio.sync` with this example. Set
+`radio.frequency_mhz` to your station and choose a gain for your antenna.
+
+```json
+{
+  "provider": "rtl_sdr",
+  "gain_db": 10,
+  "prefer_hd": true,
+  "narrow": true,
+  "calibrate_on_start": true,
+  "periodic": true,
+  "interval_minutes": 1
+}
+```
+
+On Debian or Raspberry Pi OS, install the analog receiver and player dependencies
+in the same environment that runs the dashboard.
+
+```bash
+sudo apt-get update
+sudo apt-get install python3-numpy python3-scipy python3-soapysdr soapysdr-module-rtlsdr ffmpeg
+python3 -m radio_sync discover
+```
+
+Check that the service account can open the receiver. With multiple dongles,
+set `sync.device` to the discovered selector including its serial string.
+For HD1, install [nrsc5](https://github.com/theori-io/nrsc5#building-on-ubuntu-debian-or-raspbian)
+with audio decoding enabled and put the executable on the service PATH.
+Set `prefer_hd` to false to skip the decoder and use analog FM immediately.
+The optional `narrow` setting filters the analog channel to ±40 kHz and
+checks ambiguous spectral matches against the audio waveform. Try it for
+weak reception. Both options default to false.
+
+Restart the dashboard and select **Listen live** beside the station name.
+The volume slider affects your browser only. **Stop listening** releases
+your player while other listeners and calibration continue. The live
+`/api/radio/live.mp3` endpoint requires FFmpeg with libmp3lame and supports
+four concurrent listeners. Anyone who can reach the dashboard can tune in,
+so keep it on a trusted network. Browser buffering adds some playback delay.
+Use an over-the-air receiver to judge alignment.
+
+With `prefer_hd` enabled, allow up to 12 seconds to acquire HD1. The dashboard
+shows which broadcast is playing. If decoding fails or audio drops out,
+listening and calibration switch to analog FM. A new receiver session can
+retry HD1 after ten minutes. An active analog session stays uninterrupted.
+A change of broadcast invalidates the previous timing and cancels any
+measurement that spans both sources.
+
+**Continuous calibration** uses a one-minute minimum between starts. Each
+comparison takes longer than a minute, so the next one starts as soon as
+the current one finishes. Short failures wait for the remainder of that
+minute. Listening works even when scheduled output is off.
+
 ## Run a show
 
 Open **Radio synchronization** in the radio panel. **Find inputs** scans

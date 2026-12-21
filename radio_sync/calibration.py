@@ -98,7 +98,7 @@ class Reference:
 
 def estimate(ref, start, fm, rows, profile):
     web, times = ref.audio()
-    index, score, sections = match_audio(fm, web)
+    index, score, sections = match_audio(fm, web, profile.sync.get("narrow", False))
     base = float(np.median([t - x for (t, _, _), x in zip(ref.blocks[3:], times[3:], strict=True)]))
     delay = base + index - start
     print("Web delivery lag (s)", round(delay, 2), flush=True)
@@ -129,6 +129,19 @@ def estimate(ref, start, fm, rows, profile):
                 "valid_for_seconds": 3600,
             }
     raise ValueError("No fresh matching song boundary")
+
+
+def measure_local(profile, receive):
+    """Use an observed stream transition when station history has stalled."""
+    if profile.metadata == "iheart":
+        rows = history(profile)
+        if rows:
+            newest = rows[0]
+            age = time.time() - newest["startTime"]
+            if age <= newest.get("trackDuration", 0) + 60:
+                return measure(profile, receive)
+        print("Stale station history. Measuring FM to stream delay only", flush=True)
+    return measure_stream(profile, receive)
 
 
 def measure(profile, receive):
@@ -170,7 +183,7 @@ def measure(profile, receive):
 
 
 def measure_stream(profile, receive):
-    """For streams without an iHeart history clock measure only transport lag."""
+    """Measure transport lag independently of station history."""
     import contextlib
     import shutil
 
@@ -229,11 +242,12 @@ def measure_stream(profile, receive):
     if reader.is_alive() or len(blocks) < 30:
         raise ValueError("Incomplete reference")
     web = np.frombuffer(b"".join(x[1] for x in blocks), dtype="<f4")
-    index, quality, sections = match_audio(fm, web)
+    index, quality, sections = match_audio(fm, web, profile.sync.get("narrow", False))
     base = np.median([t - (i + 1) / 10 for i, (t, _) in enumerate(blocks) if i >= 20])
     delay = float(base + index - start)
     if not 0 < delay <= 100:
         raise ValueError("Invalid delay")
+    print("Web delivery lag (s)", round(delay, 2), flush=True)
     return {
         "station": profile.station,
         "frequency_mhz": profile.frequency,

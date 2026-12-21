@@ -43,7 +43,15 @@ def sdr(profile):
     if profile.provider == "rtl_sdr":
         args["driver"] = "rtlsdr"
     rx = soap.SOAPY_SDR_RX
-    device = soap.Device(args)
+    # Debian's SoapySDR bindings can misread a plain dict as a device list.
+    # Use the native string map where available, including for numeric serials.
+    if hasattr(soap, "SoapySDRKwargs"):
+        selector = soap.SoapySDRKwargs()
+        for key, value in args.items():
+            selector[key] = str(value)
+    else:
+        selector = args
+    device = soap.Device(selector)
     channel = settings.get("channel", 0)
     if channel >= device.getNumChannels(rx):
         raise ValueError("Missing RX channel")
@@ -69,10 +77,24 @@ def sdr(profile):
         device.closeStream(stream)
 
 
+def read_iq(device, stream, count):
+    import numpy as np
+
+    samples = np.empty(count, np.complex64)
+    pos = 0
+    until = time.monotonic() + 4
+    while pos < len(samples):
+        result = device.readStream(
+            stream, [samples[pos:]], min(65536, len(samples) - pos), timeoutUs=1000000
+        )
+        if result.ret <= 0 or time.monotonic() > until:
+            raise RuntimeError("SDR read failed")
+        pos += result.ret
+    return samples
+
+
 def capture_sdr(profile, seconds):
     from concurrent.futures import ThreadPoolExecutor
-
-    import numpy as np
 
     from .correlation import demod_iq
 
@@ -81,23 +103,14 @@ def capture_sdr(profile, seconds):
     # Drain the USB stream continuously, bounding the decoding backlog.
     with ThreadPoolExecutor(max_workers=1) as pool, sdr(profile) as (device, stream):
         for i in range(seconds + 1):
-            samples = np.empty(2000000, np.complex64)
-            pos = 0
-            until = time.monotonic() + 4
-            while pos < len(samples):
-                result = device.readStream(
-                    stream, [samples[pos:]], min(65536, len(samples) - pos), timeoutUs=1000000
-                )
-                if result.ret <= 0 or time.monotonic() > until:
-                    raise RuntimeError("SDR read failed")
-                pos += result.ret
+            samples = read_iq(device, stream, 2000000)
             if i:
                 stamps.append(time.time() - i)
                 if len(jobs) >= 2 and not jobs[-2].done():
                     raise RuntimeError("SDR decoder too slow")
                 if jobs and jobs[-1].done():
                     jobs[-1].result()
-                jobs.append(pool.submit(demod_iq, samples))
+                jobs.append(pool.submit(demod_iq, samples, profile.sync.get("narrow", False)))
     chunks = [job.result() for job in jobs]
     return combine(stamps, chunks)
 
