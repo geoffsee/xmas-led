@@ -50,6 +50,7 @@ class Scheduler:
                 "provider": p.provider,
                 "listen": self.live is not None,
                 "broadcast": self.live.source if self.live else None,
+                "rds": self.live.rds.status() if self.live and self.live.rds else None,
                 "checking_hd": bool(self.live and self.live.probing),
                 "prefer_hd": bool(self.live and p.sync.get("prefer_hd")),
                 "trigger": bool(p.sync.get("trigger")),

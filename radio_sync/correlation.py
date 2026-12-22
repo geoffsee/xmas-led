@@ -15,7 +15,7 @@ def demod(raw):
     return demod_iq(iq)
 
 
-def demod_iq(iq, narrow=False, *, check_carrier=True):
+def demod_iq(iq, narrow=False, *, check_carrier=True, multiplex=None):
     iq = iq.copy()
     osc = np.exp(-2j * np.pi * np.arange(8) / 8).astype(np.complex64)
     iq.reshape(-1, 8)[:] *= osc
@@ -23,6 +23,9 @@ def demod_iq(iq, narrow=False, *, check_carrier=True):
     if not np.any(channel):
         raise ValueError("No receiver samples")
     phase = np.angle(channel[1:] * channel[:-1].conj())
+    if multiplex is not None:
+        # The 57 kHz RDS subcarrier is lost in the narrow and mono filters.
+        multiplex(phase)
     # With no carrier, the phase difference is nearly uniform over +/- pi.
     # Require excess audio-band energy when the discriminator is this noisy.
     if check_carrier and np.std(phase) > 1.55:

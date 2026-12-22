@@ -412,6 +412,7 @@ class SourceTests(unittest.TestCase):
                 "title": "This Christmas",
                 "artist": "CHRISTINA AGUILERA",
                 "track_id": "10470421",
+                "station_music": False,
                 "duration": 239,
             },
         )

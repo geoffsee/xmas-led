@@ -4,12 +4,12 @@ import subprocess
 import threading
 import time
 from collections import deque
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 
 from .receivers import combine, read_iq, sdr
 
 
-def blocks(profile):
+def blocks(profile, multiplex=None):
     """Drain USB continuously while the previous quarter second is decoded."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -28,7 +28,10 @@ def blocks(profile):
             previous = pending
             # A brief fade must not tear down the stream. Calibration still
             # requires independent matching sections and a unique audio peak.
-            pending = stamp, pool.submit(demod_iq, samples, narrow, check_carrier=False)
+            pending = (
+                stamp,
+                pool.submit(demod_iq, samples, narrow, check_carrier=False, multiplex=multiplex),
+            )
             if previous:
                 yield previous[0], previous[1].result(timeout=0.25)
 
@@ -46,6 +49,11 @@ class LiveFM:
         self.slots = threading.BoundedSemaphore(4)
         self.source = None
         self.captured_source = None
+        self.rds = None
+        if profile.sync.get("rds"):
+            from .rds import RadioText
+
+            self.rds = RadioText()
         self.next_hd_probe = 0
         self.probing = False
 
@@ -64,9 +72,11 @@ class LiveFM:
                 print(f"HD1 unavailable ({exc}). Using analog FM.", flush=True)
             finally:
                 self.probing = False
-        with closing(blocks(self.profile)) as analog:
-            for stamp, audio in analog:
-                yield "Analog FM", stamp, audio
+        with self.rds.decode() if self.rds else nullcontext() as feed:
+            analog = blocks(self.profile, feed) if feed else blocks(self.profile)
+            with closing(analog):
+                for stamp, audio in analog:
+                    yield "Analog FM", stamp, audio
 
     def _run(self):
         try:

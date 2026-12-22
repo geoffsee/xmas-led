@@ -96,7 +96,14 @@ def parse_icy(block: bytes) -> dict[str, Any] | None:
     track_id = fields.get("TPID")
     if not track_id or track_id == "0":
         track_id = fields.get("spEventID") or f"{artist}|{title}"
-    return {"title": title, "artist": artist, "track_id": track_id, "duration": duration}
+    # F tags can name real recordings inserted only in the web stream.
+    return {
+        "title": title,
+        "artist": artist,
+        "track_id": track_id,
+        "duration": duration,
+        "station_music": kind == "M",
+    }
 
 
 def stream_tags(url: str):
@@ -117,10 +124,7 @@ def stream_tags(url: str):
             block = response.read(size[0] * 16)
             if len(block) != size[0] * 16:
                 raise EOFError("Incomplete ICY block")
-            tag = parse_icy(block) if block else None
-            if tag and b'song_spot="M"' in block:
-                tag["station_music"] = True
-            yield tag
+            yield parse_icy(block) if block else None
 
 
 def _expired(track, elapsed):
@@ -155,7 +159,11 @@ class StreamClock:
 
     def observe(self, tag, now, history=None):
         self.last_block = now
-        if not tag or (self.track and self.track["track_id"] == tag["track_id"]):
+        if not tag or (
+            self.track
+            and self.track["track_id"] == tag["track_id"]
+            and self.track.get("station_music") == tag.get("station_music")
+        ):
             return False
         elapsed = 0.0
         if not self.track and history and history["track_id"] == tag["track_id"]:

@@ -51,6 +51,7 @@ from music.tempo import BeatLock
 from pi.pixel_output import rgb_bytes
 from radio_sync import clock as fm
 from radio_sync.profile import Profile
+from radio_sync.rds import select as select_rds
 from radio_sync.scheduler import Scheduler
 from radio_sync.station import StreamClock, stream_tags
 from radio_sync.station import current as fetch_current
@@ -121,6 +122,7 @@ def _snapshot_locked() -> dict:
     now = time.perf_counter()
     snap = dict(_state)
     snap["radio"] = _radio.public()
+    snap["radio"]["rds_title"] = bool(_state["music"].get("rds_title"))
     snap["arrangement"] = _arrangement_public(_state["arrangement"])
     snap["music"] = public_music(_state["music"], _state["arrangement"], now)
     return snap
@@ -134,7 +136,7 @@ def _publish_follow(
     with _state_lock:
         music = _state["music"]
         if (
-            music.get("fm_timing")
+            (music.get("fm_timing") or music.get("rds_title"))
             and music.get("source_kind") == "stream"
             and not music.get("manual_hold")
         ):
@@ -214,6 +216,34 @@ def _sync_active():
         and _state["music"].get("autonomous")
         and not _state["music"].get("manual_hold")
     )
+
+
+def _watch_rds(stop):
+    """Keep the shared receiver open between short calibration captures."""
+    live = _radio.live
+    live.rds.changed = _station_wakeup
+    while not stop.is_set():
+        with _state_lock:
+            active = _sync_active() and _radio.enabled
+        if active:
+            try:
+                with live.subscribe() as read:
+                    while not stop.is_set():
+                        mode, _, _ = read()
+                        # Yield the idle tuner for periodic HD1 rechecks. Active
+                        # listeners and calibration keep their subscription.
+                        if (
+                            mode == "Analog FM"
+                            and live.next_hd_probe
+                            and time.monotonic() >= live.next_hd_probe
+                        ):
+                            break
+                        with _state_lock:
+                            if not _sync_active() or not _radio.enabled:
+                                break
+            except (RuntimeError, TimeoutError):
+                pass
+        stop.wait(2)
 
 
 def _watch_fm():
@@ -296,7 +326,13 @@ def _refresh_now_playing() -> None:
         live = _stream_clock.current(time.perf_counter())
         if not _sync_active():
             timing = None
-        track, timing = fm.position(_profile, track, live, timing)
+        track, timing = fm.position(
+            _profile, track, live, timing, following_fm=_sync_active() and _radio.enabled
+        )
+        rds = _radio.live.rds if _radio.live and _radio.enabled and _sync_active() else None
+        track, timing, identified = select_rds(
+            rds.current(time.monotonic()) if rds else None, track, timing
+        )
         if not track:
             error = error or "Waiting for fresh station metadata"
             track = {"title": "Station ID", "artist": "", "track_id": "waiting"}
@@ -309,8 +345,9 @@ def _refresh_now_playing() -> None:
         if bool(music.get("fm_timing")) != bool(timing) and not music.get("manual_hold"):
             music["station_track"] = ""
             _beat.reset()
+        music["rds_title"] = identified
         music["fm_timing"] = timing
-        if timing:
+        if timing or identified:
             music["features"] = None
         changed = adopt_station_track(
             _state["music"],
@@ -586,7 +623,7 @@ def artnet_loop() -> None:
                     label, level = "Station break", 0.28
                     identity = ("break", label)
                 elif live and music.get("station_show") and arr["playing"]:
-                    if music.get("fm_timing"):
+                    if music.get("fm_timing") or music.get("rds_title"):
                         features = {}
                     else:
                         ph, beat, locked = _beat.timing(
@@ -2353,7 +2390,7 @@ async function pullState() {
   const radio = s.radio;
   const fm = music.fm_timing;
   const receiver = !["stream","manual"].includes(radio.provider);
-  const clockLabel = !fm ? "Internet stream" : fm.manual_seconds != null ? "Manual offset" : "FM broadcast";
+  const clockLabel = radio.rds_title && !fm && music.track_id.startsWith("rds-") ? "FM RDS · estimated start" : !fm ? "Internet stream" : fm.manual_seconds != null ? "Manual offset" : "FM broadcast";
   $("radioName").textContent = radio.name;
   $("fmListen").hidden = !radio.listen;
   const broadcast = radio.checking_hd ? "Checking HD1…" :
@@ -2376,7 +2413,8 @@ async function pullState() {
   $("radioTest").disabled = $("radioRun").disabled = !receiver || radio.busy;
   $("radioTest").textContent = radio.provider==="remote" ? "Test connection" : "Test receiver";
   $("radioRun").textContent = radio.provider==="remote" && !radio.trigger ? "Refresh timing" : "Calibrate now";
-  $("radioStatus").textContent = radio.status;
+  $("radioStatus").textContent = radio.status + (!radio.rds ? "" :
+    radio.rds_title ? " · Title from FM RDS" : radio.rds.locked ? " · RDS signal" : " · Waiting for RDS");
   $("radioDevices").textContent = radio.devices.join(" · ");
   $("radioStats").textContent = !fm ? (radio.provider==="stream" ? "Choose a receiver in config.json to enable calibration." : "No correction applied") :
     fm.manual_seconds != null ? "Correction " + fm.manual_seconds + " s" :
@@ -2406,7 +2444,7 @@ async function pullState() {
   following = music.autonomous && !music.manual_hold && music.source_kind==="stream";
   $("showMode").textContent = music.manual_hold ? "Manual hold" : music.on_break && following ? "Station break" : music.operating_mode + (following ? " · " + clockLabel : "");
   $("showSong").textContent = following ? (music.on_break ? "Intermission" : music.title || "Tuning in…") : "Radio paused";
-  $("showArtist").textContent = following && !music.on_break ? music.artist || "" : "";
+  $("showArtist").textContent = following && !music.on_break ? (music.artist || "") + (radio.rds_title ? " · FM RDS" : "") : "";
   $("followRadio").hidden = !!following && music.operating_mode==="choreographed";
   $("musicMeta").textContent = "music · " + music.operating_mode + (following ? bpm : "");
   document.querySelectorAll("[data-music-mode]").forEach((btn) => {
@@ -2996,6 +3034,9 @@ def main() -> None:
     supervisor.start()
     titles = threading.Thread(target=_now_playing_poll, name="now-playing", daemon=True)
     titles.start()
+    stop_rds = threading.Event()
+    if _radio.live and _radio.live.rds:
+        threading.Thread(target=_watch_rds, args=(stop_rds,), name="fm-rds", daemon=True).start()
     threading.Thread(target=_watch_fm, name="fm-timing", daemon=True).start()
     threading.Thread(target=_watch_stream_tags, name="station-tags", daemon=True).start()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
@@ -3018,6 +3059,7 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nShutting down…")
     finally:
+        stop_rds.set()
         FOLLOWER.stop()
         with _state_lock:
             tip = _state["target_ip"]

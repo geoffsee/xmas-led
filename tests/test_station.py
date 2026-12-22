@@ -42,6 +42,33 @@ class StationTests(unittest.TestCase):
         self.addCleanup(mock.stop)
         return mock.start()
 
+    def test_stream_filler_during_fm_break_and_recovery(self):
+        from radio_sync.clock import position
+
+        filler = parse_icy(b'title="Web song",artist="Band",url="song_spot="F" TPID="7"')
+        self.assertEqual(position(web_ui._profile, None, filler, None), (filler, None))
+        timing = {"stream_delay_seconds": 20}
+        self.assertEqual(position(web_ui._profile, None, filler, timing)[0]["track_id"], "break")
+        timing["fm_clock_offset_seconds"] = -10
+        row = dict(self.song, elapsed=55)
+        self.assertEqual(position(web_ui._profile, row, filler, timing)[0]["elapsed"], 45)
+        web_ui._state.update(schedule_active=True, streaming=True)
+        with (
+            patch.object(web_ui._radio, "enabled", True),
+            patch.object(web_ui._radio, "sample", return_value=None),
+            patch.object(web_ui.time, "perf_counter", return_value=10),
+        ):
+            self.clock.observe(filler, 8)
+            web_ui._refresh_now_playing()
+            self.assertTrue(self.music["on_break"])
+            self.assertFalse(self.timeline["playing"])
+            song = parse_icy(b'text="Live song" song_spot="M" TPID="7" length="00:03:00"')
+            self.assertTrue(self.clock.observe(song, 9))
+            web_ui._refresh_now_playing()
+            self.assertFalse(self.music["on_break"])
+            self.assertEqual(self.music["title"], "Live song")
+            self.assertTrue(self.timeline["playing"])
+
     def test_stale_stream_closes_then_new_tag_resumes_show(self):
         self.clock.observe(self.song, 0)
 

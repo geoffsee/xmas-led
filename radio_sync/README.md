@@ -124,6 +124,22 @@ The optional `narrow` setting filters the analog channel to ±40 kHz and
 checks ambiguous spectral matches against the audio waveform. Try it for
 weak reception. Both options default to false.
 
+When following FM, the controller ignores songs tagged as web-only filler
+by iHeart. It uses calibrated station history when available and otherwise
+shows a station break. Stream-only playback still follows those songs.
+
+**Experimental RDS song identification** depends on reception and the
+station transmitting usable artist and title data. To enable it on analog FM, install
+[redsea](https://github.com/windytan/redsea) on the service PATH and set
+`radio.sync.rds` to `true`. The controller keeps one shared receiver open
+while following the station. It reads RadioText before audio filtering,
+including when narrow mode is enabled. Two matching RT+ artist/title pairs
+or repeated “Now playing: Title by Artist” announcements confirm a song.
+The dashboard labels these titles **FM RDS**. The first observation gives
+an estimated start until matching station timing arrives. After 15 seconds
+without a matching announcement the normal metadata sources take over.
+HD1 uses the station metadata fallback. RDS is disabled by default.
+
 Restart the dashboard and select **Listen live** beside the station name.
 The volume slider affects your browser only. **Stop listening** releases
 your player while other listeners and calibration continue. The live

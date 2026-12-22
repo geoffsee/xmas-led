@@ -62,9 +62,18 @@ def on_air(track, timing, live=None):
     return None
 
 
-def position(profile, history, live, timing):
+def position(profile, history, live, timing, *, following_fm=False):
     """Return the selected track and only the timing actually applied to it."""
     from .station import estimate_stream_time
+
+    # A calibrated history row can identify a real broadcast during filler.
+    # Never fall back to the web-only song while the receiver is calibrating.
+    if live and live.get("station_music") is False and (following_fm or timing):
+        if timing and "fm_clock_offset_seconds" in timing:
+            broadcast = shifted(history, timing["fm_clock_offset_seconds"])
+            if broadcast:
+                return broadcast, timing
+        return {"title": "Station ID", "artist": "", "track_id": "break"}, None
 
     stream = live or (estimate_stream_time(history, profile.stream_delay) if history else None)
     if not timing:

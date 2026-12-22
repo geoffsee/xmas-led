@@ -81,7 +81,7 @@ class Profile:
             raise ValueError("Only stream fallback is supported")
         if provider in ("soapy_sdr", "rtl_sdr") and not isinstance(sync.get("device", {}), dict):
             raise ValueError("Expected a SoapySDR device mapping")
-        for key in ("calibrate_on_start", "periodic", "trigger", "narrow", "prefer_hd"):
+        for key in ("calibrate_on_start", "periodic", "trigger", "narrow", "prefer_hd", "rds"):
             if type(sync.get(key, True)) is not bool:
                 raise ValueError("Expected boolean")
         return cls(
