@@ -25,3 +25,41 @@ def rgb_bytes(pixels: list[tuple[int, int, int]], order: str) -> bytes:
         )
         out.extend((color[a], color[b], color[c]))
     return bytes(out)
+
+
+def _signal_color(pixel):
+    """Classify red and blue after the orange filter, ignoring near-white highlights."""
+    r, g, b = without_orange(*pixel)
+    if r > max(g, b) and 5 * min(g, b) <= 4 * r:
+        return "red"
+    if b > max(r, g) and 5 * min(r, g) <= 4 * b:
+        return "blue"
+    return None
+
+
+class PaletteGuard:
+    """Keep one signal color across both strips and through short gaps."""
+
+    def __init__(self):
+        self.active = None
+        self.last_seen = 0.0
+
+    def apply(self, frames, now):
+        colors = {_signal_color(pixel) for frame in frames for pixel in frame}
+        colors.discard(None)
+        if now - self.last_seen >= 2.0:
+            self.active = None
+        if not colors:
+            return frames
+        if self.active is None:
+            self.active = "red" if "red" in colors else "blue"
+        if self.active in colors:
+            self.last_seen = now
+        blocked = "blue" if self.active == "red" else "red"
+        if blocked not in colors:
+            return frames
+        # Keep the animation and approximate total channel intensity.
+        return [
+            [(sum(p) // 3,) * 3 if _signal_color(p) == blocked else p for p in frame]
+            for frame in frames
+        ]

@@ -3,6 +3,8 @@
 import itertools
 import random
 import unittest
+from copy import deepcopy
+from unittest.mock import patch
 
 import artnet_pixel_test
 import map_universes
@@ -11,7 +13,7 @@ import sacn_pixel_test
 import web_ui
 from effects import MODES, fresh_fx, render_effect
 from pi import xmas_led_daemon
-from pi.pixel_output import without_orange
+from pi.pixel_output import PaletteGuard, without_orange
 
 
 class PixelOutputTests(unittest.TestCase):
@@ -55,3 +57,51 @@ class PixelOutputTests(unittest.TestCase):
         ):
             payload = solid(255, 128, 0)
             self.assertEqual(payload, bytes((255, 0, 0)) * (len(payload) // 3))
+
+    def test_guard_keeps_both_ports_and_overlays_in_one_palette(self):
+        red, blue = (228, 24, 48), (34, 78, 232)
+        green, white = (0, 120, 30), (244, 248, 255)
+        for first, second in ((red, blue), (blue, red)):
+            guard = PaletteGuard()
+            single = [[first], [green, white]]
+            self.assertEqual(guard.apply(single, 0), single)
+            neutral = (sum(second) // 3,) * 3
+            self.assertEqual(
+                guard.apply([[second, first], [second]], 0.1),
+                [[neutral, first], [neutral]],
+            )
+            self.assertEqual(guard.apply([[second], []], 1), [[neutral], []])
+            self.assertEqual(guard.apply([[second], []], 2.2), [[second], []])
+
+    def test_guard_stops_alternation_across_blackout_and_orange_filter(self):
+        guard = PaletteGuard()
+        off = [[(0, 0, 0)], [(0, 0, 0)]]
+        self.assertEqual(
+            guard.apply([[(200, 180, 0)], [(0, 0, 150)]], 0),
+            [[(200, 180, 0)], [(50, 50, 50)]],
+        )
+        for i in range(1, 8):
+            self.assertEqual(guard.apply(off, i - 0.75), off)
+            self.assertEqual(guard.apply([[], [(0, 0, 9)]], i - 0.5), [[], [(3, 3, 3)]])
+            self.assertEqual(guard.apply([[(9, 0, 0)], []], i), [[(9, 0, 0)], []])
+
+    def test_preview_and_artnet_share_the_guarded_pair(self):
+        state = deepcopy(web_ui._state)
+        state.update(mode="solid", color_order="GRB")
+        state["ports"]["1"].update(r=255, g=0, b=0, pixels=2, enabled=True)
+        state["ports"]["2"].update(r=0, g=0, b=255, pixels=2, enabled=True)
+        with (
+            patch.object(web_ui, "_state", state),
+            patch.object(web_ui, "_fx", deepcopy(web_ui._fx)),
+            patch.object(web_ui, "_preview", {}),
+            patch.object(web_ui, "_refresh_schedule", return_value=(True, True)),
+            patch.object(web_ui.socket, "socket") as socket,
+            patch.object(web_ui.time, "perf_counter", return_value=10.0),
+            patch.object(web_ui.time, "sleep", side_effect=StopIteration),
+        ):
+            with self.assertRaises(StopIteration):
+                web_ui.artnet_loop()
+            self.assertEqual(web_ui._preview["frames"], ["ff0000" * 2, "555555" * 2])
+            packets = socket.return_value.sendto.call_args_list
+            self.assertEqual(packets[0].args[0][18:], bytes.fromhex("00ff00" * 2))
+            self.assertEqual(packets[1].args[0][18:], bytes.fromhex("555555" * 2))

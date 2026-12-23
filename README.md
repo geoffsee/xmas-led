@@ -24,9 +24,15 @@ See **[pi/README.md](pi/README.md)** for:
 
 ## Pixel colors
 
+The dashboard and offline rehearsal check both strips together after fades and
+overlays. Red and blue can each appear alone. When both appear, the current
+color stays and the other becomes neutral white. Red takes priority on a tie
+at startup. The other color can return after two seconds without the current
+color, preventing rapid red/blue alternation.
+
 The preview and both output ports block orange and amber at every brightness.
 When red exceeds green and green exceeds blue, the controller lowers green
-to match blue. Pure red, true yellow, white, and blackout are unchanged.
+to match blue. The orange filter preserves pure red, true yellow, white, and blackout.
 The filter in `pi/pixel_output.py` runs after music overlays and fades,
 before RGB channels are reordered for the hardware. Saved shows and manual
 settings retain their original input values.

@@ -67,7 +67,7 @@ def dawnoutro(n, tt, s, port_idx, solid_rgb, fx, rng):
     bands = candy_bands(n, tt * (8.0 * (1.0 - u)), max(6.0, n / 10.0))
     if u < 0.5:
         return [scale(bands[i], 1.0 - u * 0.4) for i in range(n)]
-    final_color = lerp_rgb(RED, SAPPHIRE, (u - 0.5) / 0.5)
+    final_color = lerp_rgb(RED, WHITE, (u - 0.5) / 0.5)
     fade = 1.0 - smoothstep((u - 0.5) / 0.5)
     return [scale(final_color, fade * 0.7)] * n
 

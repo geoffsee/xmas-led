@@ -18,11 +18,12 @@ from music.midi import MidiLibrary, analysis_from_midi
 from music.performance import direct, render_port, station_scene
 from music.show import ports_for_frame
 from music.stage import Stage
-from pi.pixel_output import rgb_bytes
+from pi.pixel_output import PaletteGuard, rgb_bytes
 
 
 def frames(show, fps, speed=0.8):
     stage = Stage()
+    palette = PaletteGuard()
     fx = fresh_fx()
     rng = random.Random(7)
     data = bytearray()
@@ -43,6 +44,7 @@ def frames(show, fps, speed=0.8):
             override_mode=None,
             override_speed=None,
         )
+        rendered = []
         for idx, n in enumerate((150, 149)):
             p = plans[str(idx + 1)]
             f = render_port(p, n, t, idx, p["color"] or (255, 255, 255), fx, show["notes"], d, rng)
@@ -55,6 +57,8 @@ def frames(show, fps, speed=0.8):
                 motion,
                 beat,
             )
+            rendered.append(f)
+        for f in palette.apply(rendered, t):
             data.extend(rgb_bytes(f, "RGB"))
     return base64.b64encode(data).decode()
 

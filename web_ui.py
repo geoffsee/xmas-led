@@ -48,7 +48,7 @@ from music.show import (
 from music.source import BREEZE
 from music.stage import Stage
 from music.tempo import BeatLock
-from pi.pixel_output import rgb_bytes
+from pi.pixel_output import PaletteGuard, rgb_bytes
 from radio_sync import clock as fm
 from radio_sync.profile import Profile
 from radio_sync.rds import select as select_rds
@@ -558,6 +558,7 @@ def artnet_loop() -> None:
     last_sched = 0.0
     was_on: bool | None = None
     stage = Stage()
+    palette = PaletteGuard()
     global _preview
     preview_due = 0.0
     try:
@@ -667,6 +668,7 @@ def artnet_loop() -> None:
             try:
                 active_unis: set[int] = set()
                 frames = []
+                rendered = []
                 for idx, key in enumerate(("1", "2")):
                     p = ports[key]
                     pixels = port_pixel_count(p, default_pixels)
@@ -686,6 +688,9 @@ def artnet_loop() -> None:
                         frame = render_port(plan, pixels, t, idx, solid, _fx, notes, directed)
                     active = identity if want_output and p.get("enabled", True) else None
                     frame = stage.paint(frame, idx, active, now_mono, level, motion, beat)
+                    rendered.append((uni, frame))
+                guarded = palette.apply([frame for _, frame in rendered], now_mono)
+                for (uni, _), frame in zip(rendered, guarded, strict=True):
                     if now_mono >= preview_due:
                         frames.append(rgb_bytes(frame, "RGB").hex())
                     packet = build_artdmx(uni, rgb_bytes(frame, order))
