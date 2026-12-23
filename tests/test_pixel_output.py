@@ -87,7 +87,14 @@ class PixelOutputTests(unittest.TestCase):
 
     def test_preview_and_artnet_share_the_guarded_pair(self):
         state = deepcopy(web_ui._state)
-        state.update(mode="solid", color_order="GRB")
+        state.update(mode="solid", color_order="GRB", schedule_active=True, streaming=True)
+        clock = [10.0]
+
+        def advance(delay):
+            clock[0] += delay
+            if clock[0] > 11.6:
+                raise StopIteration
+
         state["ports"]["1"].update(r=255, g=0, b=0, pixels=2, enabled=True)
         state["ports"]["2"].update(r=0, g=0, b=255, pixels=2, enabled=True)
         with (
@@ -96,12 +103,14 @@ class PixelOutputTests(unittest.TestCase):
             patch.object(web_ui, "_preview", {}),
             patch.object(web_ui, "_refresh_schedule", return_value=(True, True)),
             patch.object(web_ui.socket, "socket") as socket,
-            patch.object(web_ui.time, "perf_counter", return_value=10.0),
-            patch.object(web_ui.time, "sleep", side_effect=StopIteration),
+            patch.object(web_ui.time, "perf_counter", side_effect=lambda: clock[0]),
+            patch.object(web_ui.time, "sleep", side_effect=advance),
         ):
             with self.assertRaises(StopIteration):
                 web_ui.artnet_loop()
-            self.assertEqual(web_ui._preview["frames"], ["ff0000" * 2, "555555" * 2])
+            self.assertEqual(web_ui._preview["frames"], ["503030" * 2, "1a1a1a" * 2])
             packets = socket.return_value.sendto.call_args_list
-            self.assertEqual(packets[0].args[0][18:], bytes.fromhex("00ff00" * 2))
-            self.assertEqual(packets[1].args[0][18:], bytes.fromhex("555555" * 2))
+            self.assertEqual(packets[0].args[0][18:], bytes(6))
+            self.assertEqual(packets[1].args[0][18:], bytes(6))
+            self.assertEqual(packets[-2].args[0][18:], bytes.fromhex("305030" * 2))
+            self.assertEqual(packets[-1].args[0][18:], bytes.fromhex("1a1a1a" * 2))

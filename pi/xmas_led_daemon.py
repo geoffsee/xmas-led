@@ -17,10 +17,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 if __package__:
-    from .pixel_output import rgb_bytes
+    from .pixel_output import GentleOutput, rgb_bytes
     from .sun import lighting_window
 else:
-    from pixel_output import rgb_bytes
+    from pixel_output import GentleOutput, rgb_bytes
 
     from sun import lighting_window
 
@@ -182,6 +182,7 @@ def main() -> int:
         off_off,
     )
 
+    output = GentleOutput()
     try:
         while _running:
             now = datetime.now(ZoneInfo(tz_name))
@@ -211,6 +212,7 @@ def main() -> int:
                         rise.strftime("%H:%M"),
                         sunset.strftime("%H:%M"),
                     )
+                    output = GentleOutput()
                     # Explicit blackout so controller doesn't hold last frame
                     send_frame(sock, ip, artnet_port, universes, solid(pixels, (0, 0, 0)), order)
                 was_active = active
@@ -228,7 +230,7 @@ def main() -> int:
 
             if active:
                 t = time.perf_counter() - t0
-                frame = render_candycane(pixels, t, speed)
+                frame = output.apply([render_candycane(pixels, t, speed)], t)[0]
                 try:
                     send_frame(sock, ip, artnet_port, universes, frame, order)
                 except OSError as exc:

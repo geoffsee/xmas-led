@@ -24,13 +24,14 @@ def paint_notes(
     notes: list[dict[str, Any]],
     playhead: float,
     port_idx: int = 0,
+    layers: dict | None = None,
 ) -> list[Rgb]:
     """Blend score notes that are ringing at ``playhead`` into ``frame``."""
     n = len(frame)
     if n == 0 or not notes:
         return frame
     echo = 3 if port_idx else 0
-    window = 0.4
+    window = 1.5 if layers and layers["trail"] else 0.4
     # Notes are sorted by time. Walk back from the first one after the playhead.
     hi = len(notes)
     lo = 0
@@ -49,6 +50,8 @@ def paint_notes(
         start = float(note["t"])
         age = playhead - start
         duration = float(note.get("d") or 0.0)
+        if layers and layers["trail"] and note["kind"] == "melody":
+            duration = max(duration, min(window, note.get("hold", 0)))
         if age < 0 or age >= duration:
             continue
         if note.get("kind") == "sweep":
@@ -63,10 +66,18 @@ def paint_notes(
         if gain < 0.04:
             continue
         kind = str(note.get("kind") or "")
+        if layers:
+            gain *= layers["drums" if kind in ("kick", "snare") else "melody"]
         if kind == "melody":
-            _bead(frame, float(note.get("pos") or 0.0), gain, MELODY, echo)
+            _bead(
+                frame,
+                float(note.get("pos") or 0.0),
+                gain,
+                (255, 255, 255) if layers else MELODY,
+                echo,
+            )
         elif kind == "bass":
-            _base(frame, gain * 0.85, BASS, 0.24)
+            _base(frame, gain * 0.85, (20, 168, 98) if layers else BASS, 0.24)
         elif kind == "kick":
             _base(frame, gain * 0.9, KICK, 0.4)
         elif kind == "snare":

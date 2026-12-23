@@ -13,9 +13,10 @@ from music.choreography import _compose, show_id
 from music.headliners import ROOT, compile_sheet, sheets
 from music.midi import analysis_from_midi
 from music.phrases import compose
+from music.production import PROFILES, optimize
 
 
-def rebuild(old, scores, headlines, legacy):
+def rebuild(old, scores, headlines, legacy, candidates, profile):
     key = old.get("recording_id")
     if old.get("compiler") != "choreography-v1":
         return None
@@ -33,7 +34,7 @@ def rebuild(old, scores, headlines, legacy):
         if key not in headlines:
             raise ValueError(f"No cue sheet for {artist} / {title}")
         sheet = headlines[key]
-        show = compile_sheet(sheet, None, saved_score=path)
+        show = compile_sheet(sheet, None, saved_score=path, candidates=candidates, profile=profile)
         if name and show["score_file"] != name:
             raise ValueError(f"Cannot reproduce headliner score {name}")
         return dict(show, artist=artist, title=title, recording_id=key)
@@ -52,10 +53,21 @@ def rebuild(old, scores, headlines, legacy):
     )
     # _compose checks beat order, timing, effects and overlap on both ports.
     show = _compose(analysis, cues)
+    optimize(show, analysis, candidates, profile)
     return dict(show, generated=True, compiler="choreography-v1", recording_id=key, score_file=name)
 
 
-def regenerate(root, midi, *, apply=False, legacy=False):
+def regenerate(
+    root,
+    midi,
+    *,
+    apply=False,
+    legacy=False,
+    candidates=32,
+    profile="cinematic",
+    song=None,
+    report=None,
+):
     files = sorted(root.glob("*.json"))
     if not files:
         raise ValueError(f"No shows in {root}")
@@ -72,23 +84,43 @@ def regenerate(root, midi, *, apply=False, legacy=False):
 
     counts = Counter()
     changes = []
+    results = []
     with tempfile.TemporaryDirectory() as temp:
         stage = Catalog(temp)
         for file in files:
             raw = file.read_bytes()
             old = json.loads(raw)
-            new = rebuild(old, scores, headlines, legacy)
+            if song and song.casefold() not in old.get("title", "").casefold():
+                continue
+            new = rebuild(old, scores, headlines, legacy, candidates, profile)
             if new is None:
                 counts["preserved"] += 1
                 continue
             if new["recording_id"] != file.stem:
                 raise ValueError(f"Filename does not match recording ID at {file}")
+            results.append(
+                {
+                    "id": file.stem,
+                    "artist": new["artist"],
+                    "title": new["title"],
+                    **new["production"],
+                }
+            )
             if new == old:
                 counts["unchanged"] += 1
                 continue
             stage.save(file.stem, new, replace=False)
             changes.append((file, raw))
             counts["headliners" if new.get("headliner") else "generated"] += 1
+        if song and not results:
+            raise ValueError("No eligible shows matched the title")
+        if report:
+            if report.suffix.lower() != ".json" or report.is_symlink():
+                raise ValueError("Use a regular .json path for the quality report")
+            if report.resolve().parent == root.resolve():
+                raise ValueError("Keep reports outside the show catalog")
+            report.parent.mkdir(parents=True, exist_ok=True)
+            report.write_text(json.dumps(results, indent=2, allow_nan=False) + "\n")
         if apply and changes:
             backup = Path(tempfile.mkdtemp(prefix="shows-before-", dir=root.parent))
             print(f"Backup {backup}", flush=True)
@@ -117,9 +149,26 @@ def main():
         action="store_true",
         help="Also regenerate unmarked MIDI charts without a saved beat grid",
     )
+    parser.add_argument("--profile", choices=PROFILES, default="cinematic")
+    parser.add_argument(
+        "--candidates", type=int, default=32, help="1 to 256, including the baseline"
+    )
+    parser.add_argument("--song", help="Case-insensitive title substring")
+    parser.add_argument(
+        "--quality-report", type=Path, help="Write per-song analysis and scores as JSON"
+    )
     args = parser.parse_args()
     try:
-        regenerate(args.shows, args.midi, apply=args.apply, legacy=args.include_legacy)
+        regenerate(
+            args.shows,
+            args.midi,
+            apply=args.apply,
+            legacy=args.include_legacy,
+            candidates=args.candidates,
+            profile=args.profile,
+            song=args.song,
+            report=args.quality_report,
+        )
     except (ValueError, OSError, KeyError) as exc:
         parser.exit(1, f"Regeneration stopped: {exc}\n")
 

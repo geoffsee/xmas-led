@@ -2,7 +2,7 @@
 
 import math
 
-from effects.helpers import lerp_rgb
+from effects.helpers import lerp_rgb, smoothstep
 
 MOTIONS = ("relay", "mirror", "bells", "nose", "bounce", "march", "off")
 LEVELS = {
@@ -80,18 +80,20 @@ class Stage:
         self.last = {}
         self.fade = {}
 
-    def paint(self, frame, idx, identity, now, level, motion, beat):
+    def paint(self, frame, idx, identity, now, level, motion, beat, layers=None):
         if identity is None:
             self.last.pop(idx, None)
             self.fade.pop(idx, None)
             return frame
         accent(frame, motion, beat, idx)
-        level *= 0.88 + 0.12 * (1 - beat % 1) ** 3
+        if not layers:
+            level *= 0.88 + 0.12 * (1 - beat % 1) ** 3
         if level < 1:
             frame = [(int(r * level), int(g * level), int(b * level)) for r, g, b in frame]
         previous, old = self.last.get(idx, (None, None))
         if previous != identity and old and len(old) == len(frame):
-            self.fade[idx] = (now, old, 1.25 if previous[0] != identity[0] else 0.32)
+            fade = layers["fade"] if layers else 0.32
+            self.fade[idx] = (now, old, 1.25 if previous[0] != identity[0] else fade)
         if idx in self.fade:
             start, source, duration = self.fade[idx]
             f = (now - start) / duration
@@ -99,6 +101,14 @@ class Stage:
                 self.fade.pop(idx)
             else:
                 w = f * f * (3 - 2 * f)
-                frame = [lerp_rgb(a, b, w) for a, b in zip(source, frame, strict=True)]
+                rise = layers["rise"] if layers else 0
+                if rise and previous[0] == identity[0]:
+                    span = max(1, len(frame) - 1)
+                    frame = [
+                        lerp_rgb(a, b, smoothstep(f + rise * (0.5 - i / span) * 2 * f * (1 - f)))
+                        for i, (a, b) in enumerate(zip(source, frame, strict=True))
+                    ]
+                else:
+                    frame = [lerp_rgb(a, b, w) for a, b in zip(source, frame, strict=True)]
         self.last[idx] = (identity, frame)
         return frame

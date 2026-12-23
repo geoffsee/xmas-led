@@ -8,7 +8,9 @@ from effects.duet import GESTURES
 from effects.helpers import smoothstep
 from effects.porch import SCENES
 from music.choreography import _compose
+from music.layers import composite
 from music.phrases import compose
+from music.production import SUBSTITUTE, dress_live
 from music.scorepaint import paint_notes
 from music.stage import scene_at
 
@@ -33,6 +35,8 @@ def direct(show, analysis, allowed):
         if cues and all(c["left"] in allowed for c in cues):
             score = dict(analysis, beats=beats, notes=analysis.get("notes", []))
             compiled = _compose(score, cues)
+            if set(SUBSTITUTE.values()) <= set(allowed):
+                dress_live(compiled, score)
             for key in ("clips", "sections", "notes", "events"):
                 show[key] = compiled[key]
             show["generated"] = True
@@ -115,6 +119,8 @@ def render_port(plan, n, t, idx, solid, fx, notes, direction=None, rng=None):
                     # Fit the hold and release inside even a short radio edit.
                     clock = 8 * direction["elapsed"] / (section["end"] - section["start"])
     frame = render_effect(mode, n, clock, speed, voice, solid, fx=fx, rng=rng)
+    if direction and section.get("layers") and frame:
+        return composite(frame, direction, notes, t, idx, voice)
     if mode not in SCENES and notes and plan["effect_time"] is not None:
         paint_notes(frame, notes, t, port_idx=idx)
     return frame

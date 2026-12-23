@@ -22,20 +22,27 @@ See **[pi/README.md](pi/README.md)** for:
 - systemd service that starts on boot
 - dusk→dawn schedule from sunrise/sunset
 
-## Pixel colors
+## Reducing flashes and contrast
 
-The dashboard and offline rehearsal check both strips together after fades and
-overlays. Red and blue can each appear alone. When both appear, the current
-color stays and the other becomes neutral white. Red takes priority on a tie
-at startup. The other color can return after two seconds without the current
-color, preventing rapid red/blue alternation.
+The dashboard, its live preview, the offline rehearsal and the standalone Pi
+candy-cane daemon use `GentleOutput` in `pi/pixel_output.py`. The controller
+averages each pixel over at least 0.6 seconds, blends adjacent pixels, then
+eases to the result over the next interval. The RGB ceiling is 80 out of
+255 per channel. This is a command limit, not a measured light level.
+Blackout clears the output immediately. Restarting or re-enabling output
+fades up from black. The station renderer looks ahead one interval to
+compensate for smoothing without changing the radio clock.
 
-The preview and both output ports block orange and amber at every brightness.
-When red exceeds green and green exceeds blue, the controller lowers green
-to match blue. The orange filter preserves pure red, true yellow, white, and blackout.
-The filter in `pi/pixel_output.py` runs after music overlays and fades,
-before RGB channels are reordered for the hardware. Saved shows and manual
-settings retain their original input values.
+The controller softens red, removes orange and amber, and prevents red and
+blue from appearing together or alternating rapidly on the two poles. The
+preview percentage shows the peak channel value. The hardware diagnostics
+are separate tools and should stay out of public performances.
+
+The [Epilepsy Foundation](https://www.epilepsy.com/what-is-epilepsy/seizure-triggers/photosensitivity)
+identifies flashing lights and contrasting patterns as possible triggers.
+Software checks cannot establish safety for an individual, measure physical
+brightness or detect driver flicker. Use blackout or steady lighting when
+animated lighting is unsuitable. Check the actual installation before public use.
 
 ## Effects
 
@@ -56,8 +63,7 @@ and fade at the base. The second cane follows slightly behind.
 ## Porch choreography
 
 Choose **Porch → Porch tour** for all twelve scenes. At speed 1 the tour lasts
-96 seconds. The [48-second silent preview](examples/porch-tour.mp4) runs at
-double speed. Pick an individual scene to loop it. During radio playback the
+96 seconds. The [silent preview](examples/porch-tour.mp4) runs at speed 1 with smoothing. Pick an individual scene to loop it. During radio playback the
 director fits each scene to its cue on the song's beat grid.
 
 Each port in the controller JSON can specify `turns` (default 30, negative
@@ -87,6 +93,36 @@ The controller picks up a rebuilt show the next time that recording plays.
 Unmarked shows are preserved by default. Use `--include-legacy` only to
 recompose older MIDI charts without a saved beat grid. This can replace
 hand-edited cues.
+
+### Musical analysis and candidate selection
+
+The default rebuild compares 32 deterministic options, including the starting
+arrangement with gentler substitutions. To review one title on a copy of a
+catalog with its MIDI library available, run
+
+```sh
+python3 -m music.regenerate --song "Carol of the Bells" --profile cinematic \
+  --candidates 32 --quality-report .cache/carol.json
+```
+
+The title filter matches substrings and can select multiple recordings. Add
+`--apply` after reviewing the report. Candidate counts range from 1 to 256.
+Profiles are cinematic, elegant, playful, traditional, winter and spectacular.
+Every profile uses the same output limits.
+
+The compiler looks for recurring four-note interval and rhythm patterns,
+rising and falling lines, held notes, percussion fills, changes in density
+and explicit MIDI key signature changes. Cues retain their beat boundaries.
+Headliners retain their authored ordering with substitutions for repeating
+bands and abrupt swaps. First plays get lightweight layers. The background
+learner checks four options when saving a new recording.
+
+The report includes the baseline and winning scores, the selected index,
+rejections and per-cue features. Scores estimate musical fit (25), story
+and motif recall (20), pole interaction (15), variety (10), coverage (10),
+transitions (10) and dynamics (10). The search reuses sampled effect motion
+from two 36-pixel poles at 16 points per effect. Scores are heuristics,
+not safety ratings. The separate output limits also apply to old charts.
 
 ### Optional headliner shows
 

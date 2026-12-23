@@ -18,17 +18,19 @@ from music.midi import MidiLibrary, analysis_from_midi
 from music.performance import direct, render_port, station_scene
 from music.show import ports_for_frame
 from music.stage import Stage
-from pi.pixel_output import PaletteGuard, rgb_bytes
+from pi.pixel_output import GentleOutput, rgb_bytes
 
 
 def frames(show, fps, speed=0.8):
     stage = Stage()
-    palette = PaletteGuard()
+    palette = GentleOutput()
     fx = fresh_fx()
     rng = random.Random(7)
     data = bytearray()
-    for k in range(math.ceil(show["duration"] * fps)):
-        t = k / fps
+    steps = math.ceil(20 / fps)
+    for k in range(math.ceil(show["duration"] * fps)*steps):
+        now = k / (fps*steps)
+        t = min(now + GentleOutput.PERIOD, show["duration"] - 0.001)
         label, level, motion, beat, d = station_scene(
             show, t, show["duration"], {}, t * (show.get("bpm") or 104) / 60, False
         )
@@ -52,14 +54,17 @@ def frames(show, fps, speed=0.8):
                 f,
                 idx,
                 ("demo", label, d["section"]["start"] if d else None),
-                t,
+                now,
                 level,
                 motion,
                 beat,
+                d["section"].get("layers") if d else None,
             )
             rendered.append(f)
-        for f in palette.apply(rendered, t):
-            data.extend(rgb_bytes(f, "RGB"))
+        guarded = palette.apply(rendered, now)
+        if k % steps == 0:
+            for f in guarded:
+                data.extend(rgb_bytes(f, "RGB"))
     return base64.b64encode(data).decode()
 
 

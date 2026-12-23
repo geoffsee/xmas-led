@@ -11,6 +11,7 @@ from collections import Counter
 from effects import MODES
 from music.compile import compile_analysis, validate_program
 from music.midi import analysis_from_midi
+from music.production import optimize
 from music.stage import LEVELS, MOTIONS
 
 SWEEPS = ("off", "rise", "fall", "cross")
@@ -162,6 +163,8 @@ def _compose(analysis, cues):
             hit["port"] = melody_port if note["kind"] == "melody" else 3 - melody_port
         elif parts == "answer":
             hit["port"] = 1 + ((bisect_right(beats, t) - 1) // 4) % 2
+        if "hold" in hit:
+            hit["hold"] *= stretch
         notes.append(hit)
     show["notes"] = sorted(notes, key=lambda n: n["t"])
     errors = validate_program(show["clips"], show["events"])
@@ -207,6 +210,7 @@ def author(action, args, library, catalog, *, generated=False, legacy_grid=False
     show.update(recording_id=key, score_file=path.name, compiler="choreography-v1")
     if generated:
         show["generated"] = True
+        optimize(show, analysis, candidates=4)
     result = dict(summary, sections=show["sections"], notes=len(show["notes"]), saved=False)
     if type(args.get("preview", False)) is not bool or type(args.get("replace", False)) is not bool:
         raise ValueError("preview and replace must be booleans")

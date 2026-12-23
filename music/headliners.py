@@ -9,6 +9,7 @@ from music.catalog import Catalog
 from music.choreography import _compose, show_id
 from music.midi import MidiLibrary, analysis_from_midi
 from music.phrases import porch_cues
+from music.production import optimize
 
 ROOT = Path(__file__).resolve().parents[1]
 PALETTES = {
@@ -99,7 +100,7 @@ def sheets():
         yield (artist, title, int(duration), palette, theme, int(bpm), next(lines).split())
 
 
-def compile_sheet(sheet, library, *, saved_score=None):
+def compile_sheet(sheet, library, *, saved_score=None, candidates=32, profile="cinematic"):
     artist, title, duration, palette, theme, bpm, tokens = sheet
     path = library.match(artist, title, duration) if library is not None else saved_score
     score = analysis_from_midi(path, duration, title, artist) if path else None
@@ -145,7 +146,7 @@ def compile_sheet(sheet, library, *, saved_score=None):
         score_file=path.name if path else "",
         headliner=theme,
     )
-    return show
+    return optimize(show, score, candidates, profile, authored=True)
 
 
 def main():

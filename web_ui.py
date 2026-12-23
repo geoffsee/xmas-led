@@ -48,7 +48,7 @@ from music.show import (
 from music.source import BREEZE
 from music.stage import Stage
 from music.tempo import BeatLock
-from pi.pixel_output import PaletteGuard, rgb_bytes
+from pi.pixel_output import GentleOutput, rgb_bytes
 from radio_sync import clock as fm
 from radio_sync.profile import Profile
 from radio_sync.rds import select as select_rds
@@ -560,7 +560,7 @@ def artnet_loop() -> None:
     last_sched = 0.0
     was_on: bool | None = None
     stage = Stage()
-    palette = PaletteGuard()
+    palette = GentleOutput()
     global _preview
     preview_due = 0.0
     try:
@@ -635,8 +635,14 @@ def artnet_loop() -> None:
                             tempo_at(arr, ph, music.get("bpm")),
                             arr["clock"].get("sync_offset", 0),
                         )
+                    # The average and interpolation together delay motion by one period.
+                    length = arrangement_length(arr["clips"])
+                    future = min(ph + GentleOutput.PERIOD, max(ph, length - 0.001))
+                    if locked:
+                        beat += (future - ph) * tempo_at(arr, ph, music.get("bpm")) / 60
+                    ph = future
                     label, level, motion, beat, directed = station_scene(
-                        arr, ph, arrangement_length(arr["clips"]), features, beat, locked
+                        arr, ph, length, features, beat, locked
                     )
                     identity = (
                         music["station_track"],
@@ -657,6 +663,7 @@ def artnet_loop() -> None:
                     chart_bpm=music.get("bpm"),
                     heard_bpm=None if identity else features.get("bpm"),
                 )
+                playing = bool(arr.get("playing"))
                 synced = plans["1"]["effect_time"]
                 if synced is not None:
                     previous = _fx.get("music_t")
@@ -689,9 +696,17 @@ def artnet_loop() -> None:
                         )
                         frame = render_port(plan, pixels, t, idx, solid, _fx, notes, directed)
                     active = identity if want_output and p.get("enabled", True) else None
-                    frame = stage.paint(frame, idx, active, now_mono, level, motion, beat)
+                    layers = directed["section"].get("layers") if directed else None
+                    frame = stage.paint(frame, idx, active, now_mono, level, motion, beat, layers)
                     rendered.append((uni, frame))
-                guarded = palette.apply([frame for _, frame in rendered], now_mono)
+                off = {
+                    i for i, (_, frame) in enumerate(rendered)
+                    if not want_output or not ports[str(i + 1)].get("enabled", True)
+                    or (not live and not playing and mode == "solid" and not any(map(max, frame)))
+                }
+                if _fx["hard_blackout_frames"] > 0:
+                    off = {0, 1}
+                guarded = palette.apply([frame for _, frame in rendered], now_mono, off=off)
                 for (uni, _), frame in zip(rendered, guarded, strict=True):
                     if now_mono >= preview_due:
                         frames.append(rgb_bytes(frame, "RGB").hex())
@@ -703,7 +718,7 @@ def artnet_loop() -> None:
                         "frames": frames,
                         "label": label if want_output else "Output off",
                         "locked": locked,
-                        "brightness": round(level * 100) if want_output else 0,
+                        "brightness": round(100 * max(max(map(max, f)) for f in guarded) / 255),
                     }
                 # Clear orphan universes so LeDMX does not keep a prior probe/sweep frame.
                 if _fx["hard_blackout_frames"] > 0:
@@ -2539,7 +2554,7 @@ async function previewLights(){
         ctx.globalAlpha=1;ctx.beginPath();ctx.arc(x,y,2.8,0,Math.PI*2);ctx.fill();
       }
     });
-    $("cueName").textContent=data.label+(data.brightness==null?"":" · "+data.brightness+"%");
+    $("cueName").textContent=data.label+(data.brightness==null?"":" · "+data.brightness+"% peak RGB");
     $("beatState").textContent=following && data.label!=="Station break" ? (data.locked?"Live beat":"Score timing") : "";
   }catch{$("cueName").textContent="Preview disconnected";}
   finally{setTimeout(previewLights,document.hidden?1500:120);}

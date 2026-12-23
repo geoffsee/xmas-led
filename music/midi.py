@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import struct
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -208,7 +209,9 @@ def read_score(path: str | Path, *, duration_only=False) -> dict[str, Any] | Non
     _fmt, tracks, division = struct.unpack(">HHH", raw[8:14])
     if division & 0x8000 or division <= 0:
         return None
-    onsets: list[tuple[int, int]] = []
+    onsets: list[tuple[int, int, int, int]] = []
+    releases = {}
+    signatures = {}
     tempos = [(0, 500_000)]
     index = 8 + header_len
     end_tick = 0
@@ -220,6 +223,7 @@ def read_score(path: str | Path, *, duration_only=False) -> dict[str, Any] | Non
         index += 8 + length
         cursor = 0
         tick = 0
+        active = {}
         running: int | None = None
         while cursor < len(body):
             delta, cursor = _varlen(body, cursor)
@@ -244,6 +248,8 @@ def read_score(path: str | Path, *, duration_only=False) -> dict[str, Any] | Non
                 size, cursor = _varlen(body, cursor)
                 payload = body[cursor : cursor + size]
                 cursor += size
+                if meta == 0x59 and len(payload) == 2:
+                    signatures[tick] = tuple(payload)
                 if meta == 0x51 and len(payload) == 3:
                     us = (payload[0] << 16) | (payload[1] << 8) | payload[2]
                     if us > 0:
@@ -259,7 +265,13 @@ def read_score(path: str | Path, *, duration_only=False) -> dict[str, Any] | Non
                 note = body[cursor]
                 velocity = body[cursor + 1]
                 cursor += 2
+                voice = (status & 0x0F, note)
+                if kind in (0x80, 0x90) and voice in active:
+                    start = active.pop(voice)
+                    releases[start, note] = max(tick, releases.get((start, note), 0))
                 if kind == 0x90 and velocity > 0:
+                    if voice[0] != _DRUM_CHANNEL:
+                        active[voice] = tick
                     onsets.append((tick, note, velocity, status & 0x0F))
                     end_tick = max(end_tick, tick)
                 else:
@@ -289,6 +301,16 @@ def read_score(path: str | Path, *, duration_only=False) -> dict[str, Any] | Non
     bpm = 60_000_000 / first_us
     return {
         "onsets": times,
+        "holds": [
+            (_seconds(start, tempos, division), pitch, _seconds(end, tempos, division))
+            for (start, pitch), end in releases.items()
+            if end - start >= division
+        ],
+        "key_changes": [
+            _seconds(tick, tempos, division)
+            for (_, old), (tick, new) in pairwise(sorted(signatures.items()))
+            if old != new
+        ],
         "notes": notes,
         "duration": duration,
         "bpm": bpm,
@@ -464,6 +486,7 @@ def perform(
             "t": round(when, 4),
             "d": decay,
             "kind": kind,
+            "pitch": pitch,
             "pos": round(min(1.0, max(0.0, (pitch - low) / span)), 4),
             "v": round(min(1.0, max(0.0, velocity / 127.0)), 4),
         }
@@ -525,7 +548,16 @@ def analysis_from_midi(
     bpm = float(score["bpm"])
     beats = [round(t * scale, 4) for t in score["beats"] if t * scale < target - 0.01]
     notes = perform(list(score.get("notes") or []), scale, target)
+    holds = {
+        (round(t * scale, 4), pitch): round((end - t) * scale, 4)
+        for t, pitch, end in score.get("holds", [])
+    }
+    for note in notes:
+        hold = holds.get((note["t"], note.get("pitch")))
+        if hold:
+            note["hold"] = hold
     return {
+        "key_changes": [t * scale for t in score.get("key_changes", [])],
         "confidence": 0.86,
         "native_duration": native,
         "partial": False,
