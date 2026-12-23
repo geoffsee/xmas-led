@@ -2,9 +2,9 @@
 <img width="753" height="1246" alt="image" src="https://github.com/user-attachments/assets/95c88b64-281a-4e4b-a16e-1f9e76ab77ca" />
 
 
-Drive addressable LED strips over **Art-Net** (e.g. DMXking LeDMX4 PRO) with a local web UI and an optional Raspberry Pi dusk→dawn schedule.
+Drive addressable LED strips over **Art-Net** with a DMXking LeDMX4 PRO, [WLED on an ESP32](#use-wled-on-an-esp32), or both. Use the local web UI and an optional Raspberry Pi dusk→dawn schedule.
 
-Default example layout: two 150-pixel 12V GRB strips on Art-Net universes 0 and 1. Set `target_ip` to your controller.
+Default example layout: two 150-pixel 12V GRB strips on Art-Net universes 0 and 1. Set `target_ip` to the DMXking address for any ports that use it.
 
 ## Mac / desktop UI
 
@@ -21,6 +21,72 @@ See **[pi/README.md](pi/README.md)** for:
 - Imaging / first boot (SSH, Wi‑Fi SSID of your choosing)
 - systemd service that starts on boot
 - dusk→dawn schedule from sunrise/sunset
+
+## Use WLED on an ESP32
+
+Try one strip first. This example leaves Port 1 on the DMXking and sends
+Port 2 to WLED over Art-Net. The dashboard still renders both strips together.
+Run only one copy of `web_ui.py` on your network, either on the desktop or
+through the Pi service.
+
+### Set up the ESP32
+
+1. Follow the [WLED getting started guide](https://kno.wled.ge/basics/getting-started/)
+   to install WLED and connect it to your network. Note the ESP32’s IPv4 address.
+   The computer running the dashboard must be able to reach it on UDP port 6454.
+2. In WLED, open **Config → LED Preferences**. Set the LED type, data GPIO,
+   length and color order for the attached strip. The example uses 150 pixels
+   and GRB. Test a dim solid color in WLED before starting the stream.
+3. Under **Config → Sync Interfaces**, use these [realtime settings](https://kno.wled.ge/features/settings/).
+
+   | WLED setting | Value for Port 2 |
+   | --- | --- |
+   | Receive UDP realtime | On |
+   | Network DMX input | Art-Net |
+   | Multicast | Off (unicast) |
+   | Start universe | 1, matching Port 2 in the dashboard |
+   | DMX start address | 1 |
+   | DMX mode | Multi RGB |
+   | Force max brightness | Off |
+   | Timeout | 2500 ms for this test |
+
+4. Save and [reboot WLED](https://kno.wled.ge/interfaces/e1.31-dmx/). Select a
+   solid black color with brightness above zero. WLED resumes its local effect
+   when the stream times out, so this gives you a dark fallback.
+
+### Route and test the strip
+
+1. In the dashboard, select **Blackout**. Keep **DMXking IP** and **DMXking
+   color order** set for Port 1. Check that Port 2 shows universe 1 and the
+   correct pixel count. Each dashboard port supports 1–170 RGB pixels.
+2. Expand **Try WLED on a strip**. Leave **Port 1 WLED IP** blank, enter the
+   ESP32’s address in **Port 2 WLED IP**, then select **Apply outputs**.
+3. Select **Solid**, set Port 2’s **Tint** to green and allow a moment for the fade.
+   Check the physical strip. The preview shows what the dashboard sends,
+   and Art-Net provides no delivery confirmation. If the strip stays dark,
+   check the solar schedule, IP address and universe. If colors are swapped,
+   adjust the strip’s color order in WLED. The dashboard sends RGB to WLED.
+
+To switch back, select **Blackout**, clear **Port 2 WLED IP** and select
+**Apply outputs**. Dashboard routing changes last until the server restarts.
+
+To keep the route after restart, add `wled_ip` to the existing Port 2 object
+in `config.json`. Replace the example IP with the ESP32’s address and keep
+your other port settings. Restart the dashboard or Pi service to load it.
+
+```json
+{
+  "ports": {
+    "2": {
+      "universe": 1,
+      "pixels": 150,
+      "wled_ip": "192.168.1.51"
+    }
+  }
+}
+```
+
+Remove `wled_ip` from that port to restore the DMXking default on startup.
 
 ## Reducing flashes and contrast
 
