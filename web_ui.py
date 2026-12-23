@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import ipaddress
 import json
 import os
 import socket
@@ -552,7 +553,52 @@ def _refresh_schedule() -> tuple[bool, bool]:
     return want, active
 
 
-def artnet_loop() -> None:
+def wled_address(value):
+    if isinstance(value, str) and not value.strip():
+        return ""
+    try:
+        addr = ipaddress.IPv4Address(str(value).strip())
+        if not (addr.is_multicast or addr.is_unspecified or addr.is_reserved or addr.is_loopback):
+            return str(addr)
+    except ValueError:
+        pass
+    raise ValueError("Enter a WLED unicast IPv4 address or leave it blank.")
+
+
+def send_outputs(sock, ports, frames, ip, order, previous, blackout=False):
+    """Send both guarded strips, clearing retired routes before switching receivers."""
+    packets = {}
+    for key, frame in zip(("1", "2"), frames, strict=True):
+        port = ports[key]
+        wled = port.get("wled_ip")
+        route = (wled or ip, int(port["universe"]))
+        # WLED Multi RGB handles the physical strip's byte order on the ESP32.
+        packets[route] = rgb_bytes(frame, "RGB" if wled else order)
+    if blackout:
+        for uni in range(4):
+            packets.setdefault((ip, uni), bytes(510))
+    error = None
+    for host, uni in previous.keys() - packets.keys():
+        length = previous.pop((host, uni))
+        try:
+            sock.sendto(build_artdmx(uni, bytes(length)), (host, ARTNET_PORT))
+        except OSError as exc:
+            error = exc
+    for route, data in packets.items():
+        host, uni = route
+        size = len(data)
+        # Clear any trailing pixels left from a longer mapping.
+        data = data.ljust(previous.get(route, 0), b"\0")
+        try:
+            sock.sendto(build_artdmx(uni, data), (host, ARTNET_PORT))
+            previous[route] = size
+        except OSError as exc:
+            error = exc
+    if error:
+        raise error
+
+
+def artnet_loop(stop=None) -> None:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     interval = 1.0 / REFRESH_HZ
@@ -563,8 +609,10 @@ def artnet_loop() -> None:
     palette = GentleOutput()
     global _preview
     preview_due = 0.0
+    previous_routes = {}
+    last_destinations = {}
     try:
-        while True:
+        while stop is None or not stop.is_set():
             now_mono = time.perf_counter()
             if now_mono - last_sched > 1.0 or was_on is None:
                 want_output, _ = _refresh_schedule()
@@ -675,14 +723,10 @@ def artnet_loop() -> None:
                 was_on = want_output
 
             try:
-                active_unis: set[int] = set()
-                frames = []
                 rendered = []
                 for idx, key in enumerate(("1", "2")):
                     p = ports[key]
                     pixels = port_pixel_count(p, default_pixels)
-                    uni = int(p["universe"])
-                    active_unis.add(uni)
                     if not want_output or not p.get("enabled", True):
                         frame = [(0, 0, 0)] * pixels
                     else:
@@ -698,21 +742,26 @@ def artnet_loop() -> None:
                     active = identity if want_output and p.get("enabled", True) else None
                     layers = directed["section"].get("layers") if directed else None
                     frame = stage.paint(frame, idx, active, now_mono, level, motion, beat, layers)
-                    rendered.append((uni, frame))
+                    rendered.append(frame)
                 off = {
-                    i for i, (_, frame) in enumerate(rendered)
+                    i for i, frame in enumerate(rendered)
                     if not want_output or not ports[str(i + 1)].get("enabled", True)
                     or (not live and not playing and mode == "solid" and not any(map(max, frame)))
                 }
-                if _fx["hard_blackout_frames"] > 0:
+                # Fade a newly selected strip up from black without interrupting its partner.
+                for idx, key in enumerate(("1", "2")):
+                    port = ports[key]
+                    destination = (port.get("wled_ip") or ip, port["universe"])
+                    if idx in last_destinations and last_destinations[idx] != destination:
+                        off.add(idx)
+                    last_destinations[idx] = destination
+                blackout = _fx["hard_blackout_frames"] > 0
+                if blackout:
                     off = {0, 1}
-                guarded = palette.apply([frame for _, frame in rendered], now_mono, off=off)
-                for (uni, _), frame in zip(rendered, guarded, strict=True):
-                    if now_mono >= preview_due:
-                        frames.append(rgb_bytes(frame, "RGB").hex())
-                    packet = build_artdmx(uni, rgb_bytes(frame, order))
-                    sock.sendto(packet, (ip, ARTNET_PORT))
-                if frames:
+                    _fx["hard_blackout_frames"] -= 1
+                guarded = palette.apply(rendered, now_mono, off=off)
+                if now_mono >= preview_due:
+                    frames = [rgb_bytes(frame, "RGB").hex() for frame in guarded]
                     preview_due = now_mono + 0.09
                     _preview = {
                         "frames": frames,
@@ -720,14 +769,7 @@ def artnet_loop() -> None:
                         "locked": locked,
                         "brightness": round(100 * max(max(map(max, f)) for f in guarded) / 255),
                     }
-                # Clear orphan universes so LeDMX does not keep a prior probe/sweep frame.
-                if _fx["hard_blackout_frames"] > 0:
-                    blank = rgb_bytes([(0, 0, 0)] * 150, order)
-                    for uni in range(4):
-                        if uni in active_unis:
-                            continue
-                        sock.sendto(build_artdmx(uni, blank), (ip, ARTNET_PORT))
-                    _fx["hard_blackout_frames"] -= 1
+                send_outputs(sock, ports, guarded, ip, order, previous_routes, blackout)
                 with _state_lock:
                     _state["last_send_ok"] = True
                     _state["last_error"] = ""
@@ -778,6 +820,7 @@ def load_config(path: Path) -> None:
                 "phase": float(pc.get("phase", 0)),
                 "reverse": bool(pc.get("reverse", False)),
             }
+            _state["ports"][key]["wled_ip"] = wled_address(pc.get("wled_ip", ""))
             if "universe" in pc:
                 _state["ports"][key]["universe"] = int(pc["universe"])
             if "pixels" in pc:
@@ -1862,10 +1905,10 @@ input[type="range"] {
     </div>
 
     <section class="setup">
-      <p class="note">Solar schedule blacks the strips out after dawn (and before dusk) unless you force on. Candy cane is red/white bands for a PVC helix. Color order is GRB.</p>
+      <p class="note">Solar schedule blacks the strips out after dawn (and before dusk) unless you force on. Candy cane is red/white bands for a PVC helix. Set physical color order on WLED for any redirected strip.</p>
       <div class="setup-grid">
         <div class="field">
-          <label for="order">Color order</label>
+          <label for="order">DMXking color order</label>
           <select id="order">
             <option value="RGB">RGB</option>
             <option value="GRB" selected>GRB</option>
@@ -1880,10 +1923,23 @@ input[type="range"] {
           <input type="range" id="speed" min="0.2" max="2.5" step="0.1" value="0.8" />
         </div>
         <div class="field">
-          <label for="ip">Controller IP</label>
+          <label for="ip">DMXking IP</label>
           <input type="text" id="ip" value="192.168.1.50" />
         </div>
       </div>
+      <details>
+        <summary>Try WLED on a strip</summary>
+        <p class="note">In WLED Sync Interfaces, enable Art-Net unicast, Multi RGB, address 1.
+          Match the port universe and pixel count. Set WLED to steady black before testing
+          so a timeout returns to black. Leave an IP blank for DMXking.
+          Changes last until restart.</p>
+        <div class="setup-grid">
+          <div class="field"><label for="wled1">Port 1 WLED IP</label><input type="text" id="wled1" placeholder="DMXking" /></div>
+          <div class="field"><label for="wled2">Port 2 WLED IP</label><input type="text" id="wled2" placeholder="DMXking" /></div>
+          <button type="button" id="routeApply">Apply outputs</button>
+        </div>
+        <p class="note" id="routeStatus" role="status"></p>
+      </details>
     </section>
   </div>
 
@@ -2371,6 +2427,33 @@ function dropModeAt(mode, clientX, clientY) {
   scheduleArrSave();
 }
 
+let routingEdited = false;
+for (const id of ["wled1", "wled2"]) {
+  $(id).oninput = () => {
+    routingEdited = true;
+    $("routeStatus").textContent = "Changes pending";
+  };
+}
+$("routeApply").onclick = async () => {
+  const button = $("routeApply");
+  button.disabled = true;
+  try {
+    const ports = {};
+    for (const id of ["1", "2"]) ports[id] = {wled_ip: $(`wled${id}`).value.trim()};
+    const res = await fetch("/api/state", {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ports})
+    });
+    if (!res.ok) throw new Error((await res.json()).error);
+    routingEdited = false;
+    $("routeStatus").textContent = "Outputs updated. Check the strips for reception.";
+    await pullState();
+  } catch (e) {
+    $("routeStatus").textContent = e.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
 async function pullState() {
   if (arrSuppressPull || arrDrag) return null;
   const res = await fetch("/api/state");
@@ -2391,10 +2474,12 @@ async function pullState() {
     $(`uniLabel${id}`).textContent = p.universe;
     const px = p.pixels ?? s.pixels ?? 150;
     $(`px${id}`).value = px;
-    pxParts.push(`P${id} ${px}px`);
+    if (!routingEdited) $(`wled${id}`).value = p.wled_ip || "";
+    const destination = p.wled_ip ? `WLED ${p.wled_ip} RGB` : `${s.target_ip} ${s.color_order}`;
+    pxParts.push(`P${id} ${px}px → ${destination}`);
     paintBeam(`beam${id}`, hex);
   }
-  $("targetMeta").textContent = `${s.target_ip}:6454 · ${pxParts.join(" · ")} · ${s.color_order}`;
+  $("targetMeta").textContent = pxParts.join(" · ");
   const gated = s.schedule_enabled && !s.force_on && !s.schedule_active;
   if (!s.streaming) {
     $("statusText").textContent = "paused";
@@ -2922,6 +3007,15 @@ class Handler(BaseHTTPRequestHandler):
         seek_to: float | None = None
         stop_follow = False
         with _state_lock:
+            updates = body.get("ports")
+            if isinstance(updates, dict):
+                try:
+                    for change in updates.values():
+                        if isinstance(change, dict) and "wled_ip" in change:
+                            change["wled_ip"] = wled_address(change["wled_ip"])
+                except ValueError as exc:
+                    self._json(400, {"error": str(exc)})
+                    return
             if "target_ip" in body:
                 _state["target_ip"] = str(body["target_ip"])
             if "pixels" in body:
@@ -2965,6 +3059,8 @@ class Handler(BaseHTTPRequestHandler):
                     for field in ("universe", "r", "g", "b", "pixels"):
                         if field in val:
                             port[field] = int(val[field])
+                    if "wled_ip" in val:
+                        port["wled_ip"] = val["wled_ip"]
                     if "enabled" in val:
                         port["enabled"] = bool(val["enabled"])
                     port["r"] = max(0, min(255, port["r"]))
@@ -3060,7 +3156,8 @@ def main() -> None:
         _station_wakeup.set()
     _refresh_schedule()
 
-    worker = threading.Thread(target=artnet_loop, name="artnet", daemon=True)
+    stop_output = threading.Event()
+    worker = threading.Thread(target=artnet_loop, args=(stop_output,), name="artnet", daemon=True)
     worker.start()
     supervisor = threading.Thread(target=_music_supervisor, name="music", daemon=True)
     supervisor.start()
@@ -3091,6 +3188,8 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nShutting down…")
     finally:
+        stop_output.set()
+        worker.join()
         stop_rds.set()
         FOLLOWER.stop()
         with _state_lock:
@@ -3098,15 +3197,12 @@ def main() -> None:
             order = _state["color_order"]
             default_px = _state["pixels"]
             ports = {k: dict(v) for k, v in _state["ports"].items()}
-        time.sleep(0.15)
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            for p in ports.values():
-                n = port_pixel_count(p, default_px)
-                blank = rgb_bytes([(0, 0, 0)] * n, order)
-                sock.sendto(build_artdmx(int(p["universe"]), blank), (tip, ARTNET_PORT))
-            sock.close()
+            with sock:
+                frames = [[(0, 0, 0)] * port_pixel_count(ports[k], default_px) for k in ("1", "2")]
+                send_outputs(sock, ports, frames, tip, order, {})
         except OSError:
             pass
         server.server_close()
