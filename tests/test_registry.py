@@ -13,6 +13,7 @@ from effects import (
     classic,
     helix,
     pair,
+    porch,
     render_effect,
     shows,
 )
@@ -29,7 +30,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_category_union_matches_modes(self):
         union = set()
-        for mod in (classic, helix, pair, atmosphere, shows):
+        for mod in (classic, helix, pair, atmosphere, porch, shows):
             union |= set(mod.RENDERERS)
         self.assertEqual(union, set(MODES))
 
@@ -39,6 +40,7 @@ class RegistryTests(unittest.TestCase):
             ("classic", classic),
             ("helix", helix),
             ("pair", pair),
+            ("porch", porch),
             ("atmosphere", atmosphere),
             ("shows", shows),
         ):

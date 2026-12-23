@@ -53,6 +53,56 @@ Select **Atmosphere → Rain stick** (`rainstick`) for a continuous cascade of
 mint and white beads. New beads fall from the tips while earlier ones bounce
 and fade at the base. The second cane follows slightly behind.
 
+## Porch choreography
+
+Choose **Porch → Porch tour** for all twelve scenes. At speed 1 the tour lasts
+96 seconds. The [48-second silent preview](examples/porch-tour.mp4) runs at
+double speed. Pick an individual scene to loop it. During radio playback the
+director fits each scene to its cue on the song's beat grid.
+
+Each port in the controller JSON can specify `turns` (default 30, negative
+for opposite winding), `phase` (starting angle in revolutions, default 0),
+and `reverse` (true when pixel zero is at the top). Count the wraps on each
+pole and adjust these values independently. Restart the dashboard after
+editing the configuration. The preview uses the defaults.
+
+### Rebuild saved shows
+
+Run these commands from the project root. The first previews changes. The second
+backs up the affected files and applies the rebuild.
+
+```sh
+python3 -m music.regenerate
+python3 -m music.regenerate --apply
+```
+
+The defaults are `shows/` and `midi/`. Set `XMAS_LED_MIDI` or pass
+`--midi PATH` to select a score library. Use `--shows PATH` for a separate
+catalog. Generated shows use their saved durations and original MIDI filenames.
+The script validates the whole selection before writing. Missing or ambiguous
+scores stop the rebuild. It copies changed originals to a sibling
+`shows-before-*` directory and replaces each changed JSON file atomically.
+The controller picks up a rebuilt show the next time that recording plays.
+
+Unmarked shows are preserved by default. Use `--include-legacy` only to
+recompose older MIDI charts without a saved beat grid. This can replace
+hand-edited cues.
+
+### Optional headliner shows
+
+Compile the [22 timed cue sheets](examples/headliners.txt) into a **new**
+directory. A second entry covers the alternate spelling of José Feliciano.
+
+```sh
+python3 -m music.headliners .cache/headliners
+python3 -m music.regenerate --shows .cache/headliners
+```
+
+Copy selected JSON files into `shows/` to use them. Check for existing
+arrangements with the same filenames before copying. These shows can use
+the timing in the sheet when no matching MIDI is available. Regeneration
+retains the original choice of MIDI or sheet timing.
+
 ## Paired station shows
 
 Automatic shows give both poles the same movement and beat grid. Light Toss

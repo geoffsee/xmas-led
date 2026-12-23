@@ -1,7 +1,7 @@
 """Candy-cane pole effect renderers.
 
 Modes are split by category:
-  classic, helix, pair, atmosphere, shows
+  classic, helix, pair, atmosphere, shows, porch
 
 Each mode returns a list of (r, g, b) of length ``n``. Pair modes use
 ``port_idx`` (0 or 1) so two side-by-side poles read as one display.
@@ -12,7 +12,7 @@ from __future__ import annotations
 import random
 from collections.abc import Callable
 
-from effects import atmosphere, classic, helix, pair, shows
+from effects import atmosphere, classic, helix, pair, porch, shows
 from effects.duet import GESTURES
 from effects.helpers import Rgb, fresh_fx
 from pi.pixel_output import without_orange
@@ -92,6 +92,7 @@ MODE_META: tuple[tuple[str, str], ...] = (
     ("weatherpass", "Weather pass"),
     ("dawnoutro", "Dawn outro"),
     *GESTURES.items(),
+    *porch.LABELS.items(),
 )
 
 MODES: tuple[str, ...] = tuple(m for m, _ in MODE_META)
@@ -103,7 +104,8 @@ MODE_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("helix", "Helix", MODES[19:31]),
     ("pair", "Pair", MODES[31:46]),
     ("atmosphere", "Atmosphere", MODES[46:60]),
-    ("shows", "Shows", MODES[60:]),
+    ("shows", "Shows", MODES[60 : -len(porch.LABELS)]),
+    ("porch", "Porch", tuple(porch.LABELS)),
 )
 MODE_CATEGORY: dict[str, str] = {
     mode: group for group, _label, modes in MODE_GROUPS for mode in modes
@@ -115,6 +117,7 @@ RENDERERS.update(helix.RENDERERS)
 RENDERERS.update(pair.RENDERERS)
 RENDERERS.update(atmosphere.RENDERERS)
 RENDERERS.update(shows.RENDERERS)
+RENDERERS.update(porch.RENDERERS)
 
 
 def render_effect(

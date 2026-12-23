@@ -9,11 +9,17 @@
   "ports": {
     "1": {
       "universe": 0,
-      "pixels": 150
+      "pixels": 150,
+      "turns": 30,
+      "phase": 0,
+      "reverse": false
     },
     "2": {
       "universe": 1,
-      "pixels": 150
+      "pixels": 150,
+      "turns": 30,
+      "phase": 0,
+      "reverse": false
     }
   },
   "location": {

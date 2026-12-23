@@ -410,7 +410,9 @@ def _reset_fx_scratch() -> None:
     """Drop particle state after a musical seek. Keep the process clock and blackout."""
     blackout = _fx.get("hard_blackout_frames", 0)
     started = _fx.get("t0")
+    poles = _fx.get("poles", {})
     _fx.clear()
+    _fx["poles"] = poles
     _fx.update(fresh_fx())
     _fx["hard_blackout_frames"] = blackout
     _fx["t0"] = started
@@ -751,10 +753,16 @@ def load_config(path: Path) -> None:
         if "speed" in cfg:
             _state["speed"] = float(cfg["speed"])
         ports = cfg.get("ports") or {}
+        _fx["poles"] = {}
         for key in ("1", "2"):
             if key not in ports or not isinstance(ports[key], dict):
                 continue
             pc = ports[key]
+            _fx["poles"][key] = {
+                "turns": float(pc.get("turns", 30)),
+                "phase": float(pc.get("phase", 0)),
+                "reverse": bool(pc.get("reverse", False)),
+            }
             if "universe" in pc:
                 _state["ports"][key]["universe"] = int(pc["universe"])
             if "pixels" in pc:
@@ -971,6 +979,7 @@ body::before {
 .mode-group.cat-atmosphere h3 {
   --swatch: #3d5a7a;
 }
+.mode-group.cat-porch h3,
 .mode-group.cat-shows h3 {
   --swatch: #8a6232;
 }
@@ -1238,6 +1247,7 @@ body::before {
 .arr-clip.cat-atmosphere {
   background: linear-gradient(180deg, #6d88ab, #314864);
 }
+.arr-clip.cat-porch,
 .arr-clip.cat-shows {
   background: linear-gradient(180deg, #c4924a, #7a5524);
 }
@@ -2905,6 +2915,8 @@ class Handler(BaseHTTPRequestHandler):
                 _state["color_order"] = str(body["color_order"]).upper()
             if "mode" in body:
                 mode = str(body["mode"]).lower()
+                if MODE_CATEGORY.get(mode) == "porch" and mode != _state["mode"]:
+                    _fx["t0"] = time.perf_counter()
                 if mode in MODES:
                     _state["mode"] = mode
                     # A palette click takes manual control. Play/save and music

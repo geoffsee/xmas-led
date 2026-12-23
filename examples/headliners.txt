@@ -1,0 +1,67 @@
+# Artist | broadcast title | seconds | palette | theme | fallback bpm
+# Each entry is the start second and a named lighting cue. A plus reverses colors.
+Brenda Lee|Rockin' Around The Christmas Tree|122|holly|Tree lights|140
+0:glint 4:step 9:swing 13:step+ 17:rock 22:pass 27:back 31:rock+ 36:hold 38:keys 43:answer 48:spin 53:swing+ 59:hush 62:wind 65:rock 70:skip 74:skip+ 78:spin+ 84:jump 88:hold 90:swing 95:pass+ 99:wind 103:rock+ 108:tree 113:burst 119:bow
+
+Leann Rimes|Rockin' Around The Christmas Tree|157|pine|Country shuffle|130
+0:gate 6:skip 10:skip+ 15:answer 20:swing 25:toss 31:tree 36:ride 41:hold 43:keys 49:echo 55:answer 60:sway 67:wind 72:ride+ 78:tree+ 84:skip 89:hush 92:step 98:spin 104:step+ 110:ride 115:toss+ 120:jump 125:hold 127:skip+ 131:wind 134:tree 139:ride+ 144:burst 151:bow
+
+Mariah Carey|All I Want For Christmas Is You|240|holly|Christmas wish|150
+0:stars 8:glint 15:solo 23:answer 31:float 38:rise 45:hush 48:wind 52:tree 60:step 67:pass 75:echo 82:back 89:lift 96:hold 99:tree+ 104:jump 109:sway 115:solo+ 121:answer+ 128:toss 135:lift 142:hold 145:tree 151:spin+ 158:sparks 165:keys 171:back+ 178:pass+ 185:jump 191:tree+ 198:rise 203:hush 207:tree 214:sparks+ 221:burst 229:glow 236:bow
+
+Mannheim Steamroller|Faeries|113|ice|Clockwork sprites|128
+0:stars 5:glint 9:skip 13:echo 17:skip+ 21:hold 23:drop 27:flight 31:drop+ 35:cross 39:hush 41:glint+ 45:echo+ 49:skip 53:collision 57:flight+ 61:stars 66:fall 70:back 74:pass 78:collision+ 82:hold 84:rise 88:flight 92:cross+ 96:lift 100:bloom 105:chime 110:vanish
+
+Martina Mcbride|O Holy Night|224|ice|Cathedral sky|88
+0:stars 9:glow 17:solo 25:answer 34:sway 43:stars 50:float 57:rise 62:arch 69:glow 78:fall 86:solo+ 95:answer+ 103:hush 106:stars 114:sway 123:float 131:lift 139:arch+ 146:rise 153:bloom 161:chime 169:glow+ 178:solo 186:lift 194:arch 201:bloom+ 209:glow 217:vanish
+
+Michael Buble|A Holly Jolly Christmas|117|pine|Pocket swing|150
+0:step 4:keys 9:answer 13:swing 17:back 22:hold 24:wind 29:parade 35:toss 40:parade+ 44:glint 49:step+ 54:keys+ 59:skip 64:sway 69:back+ 73:hold 75:wind 79:parade 84:spin 90:toss+ 94:parade+ 100:jump 105:burst 111:step 115:bow
+
+Pentatonix|Joy To The World|134|pine|Five voices|124
+0:solo 5:answer 10:echo 15:back 20:pass 25:stack 30:hold 32:choir 38:keys 43:echo+ 48:step 53:stack+ 58:lift 63:choir+ 70:cross 75:jump 80:hush 82:solo+ 86:answer+ 90:lift 94:choir 100:stack 105:choir+ 110:collision 115:hold 117:tree 122:burst 129:glow 132:bow
+
+Tony Bennett|Santa Claus Is Comin' To Town|157|holly|Big band brass|132
+0:glint 5:step 10:swing 15:keys 20:back 25:hold 27:parade 33:toss 39:swing+ 45:step+ 50:answer 55:pass 61:wind 66:parade+ 72:rock 77:hush 80:solo 87:echo 93:keys+ 99:back+ 105:jump 110:hold 112:step 117:swing 123:parade 129:spin 135:parade+ 141:tree 146:burst 153:bow
+
+Gene Autry|Rudolph The Red-Nosed Reindeer|186|holly|Beacon in the snow|150
+0:snow 7:glint 13:solo 20:nose 26:hide 29:nose+ 35:rise 41:beacon 47:step 53:pass 59:beacon+ 65:ride 70:hide 72:glow 76:nose 81:echo 86:beacon 92:jump 98:snow 105:answer 111:ride+ 117:toss 122:beacon+ 128:step+ 135:nose 141:back 147:hide 150:wind 155:ride 162:lift 168:beacon 174:burst 181:tips
+
+Burl Ives feat. Videocraft Chorus|Rudolph The Red-Nosed Reindeer|80|holly|Red nose|132
+0:glint 3:nose 6:hide 8:nose+ 11:step 14:pass 17:beacon 21:back 24:step+ 27:nose 30:echo 33:hide 35:snow 39:glow 42:answer 45:nose+ 48:ride 52:wind 55:beacon+ 59:toss 62:step 65:hide 67:lift 70:beacon 74:burst 77:tips
+
+Lindsey Stirling|Carol Of The Bells|166|ice|Cathedral bells|158
+0:stars 6:drop 11:drop+ 16:echo 21:chime 26:fall 31:cross 36:rise 41:hush 44:chime+ 49:collision 54:flight 59:echo+ 64:lift 68:chime 73:cross+ 78:collision+ 83:stars 88:solo 93:drop 98:chime+ 103:flight+ 108:hold 110:cross 115:stack 120:wind 125:hush 128:chime 133:collision 137:flight 142:chime+ 147:sparks 152:burst 159:fall 164:vanish
+
+Wham!|Last Christmas|264|ice|Winter sky|112
+0:snow 9:stars 17:echo 25:glacier 33:ribbon 41:glow 49:solo 57:answer 65:sway 73:fall 80:snow 88:back 96:float 103:wind 107:glacier 114:ribbon 121:echo 128:glacier+ 136:sparks 144:glow 152:solo+ 160:hush 163:snow 171:answer+ 179:echo+ 186:rise 192:hush 194:glacier 201:ribbon 208:cross 215:lift 222:glacier+ 230:ribbon 237:spin 245:burst 253:glow 261:vanish
+
+Jackson 5|Santa Claus Is Coming To Town|142|holly|Motown call and answer|144
+0:snow 4:pass 8:back 12:keys 17:answer 21:hold 23:rock 27:toss 31:step 35:wind 38:rock+ 43:drop 47:keys+ 51:back+ 56:jump 60:lift 64:tree 69:sway 73:step+ 77:pass+ 82:back 86:hold 89:rock 93:spin 98:tree+ 103:jump 108:snow 112:wind 115:toss+ 119:keys 123:rock+ 128:spin+ 132:burst 139:bow
+
+José Feliciano|Feliz Navidad|182|holly|Fiesta|135
+0:gate 5:pass 10:back 15:fiesta 21:echo 26:pass+ 31:back+ 36:wind 41:fiesta+ 47:jump 52:swing 58:toss 64:hold 66:step 72:keys 78:sway 84:echo+ 90:lift 96:fiesta 102:cross 107:fiesta+ 113:jump 119:spin 124:hush 127:pass 132:back 137:toss+ 142:ride 147:wind 152:hold 154:fiesta 159:jump+ 164:fiesta+ 170:burst 178:bow
+
+Gene Autry|Here Comes Santa Claus|163|pine|Sleigh parade|120
+0:drop 6:step 12:ride 18:parade 24:skip 30:toss 36:hold 38:chime 44:step+ 50:ride+ 56:glint 61:wind 67:parade+ 73:keys 79:swing 85:back 91:jump 97:hush 100:snow 106:echo 112:chime+ 118:step 124:ride 130:lift 136:parade 142:spin 148:burst 155:ride+ 160:bow
+
+Johnny Mathis|It's Beginning to Look Like Christmas|135|pine|Shop windows|96
+0:stars 6:gate 11:glint 16:solo 21:answer 26:gate+ 31:float 37:lift 42:tree 48:sway 53:echo 58:tree+ 64:keys 69:step 75:arch 81:glow 87:hush 90:stars 95:glint+ 100:pass 104:rise 108:tree 114:sparks 119:gate 124:bloom 130:bow
+
+Jewel|Winter Wonderland|219|ice|Ice crystals|92
+0:glow 8:snow 16:solo 23:rise 27:crystal 34:echo 41:drop 46:crystal+ 53:stars 60:answer 67:flight 73:hush 75:sway 82:lift 86:crystal 92:chime 99:fall 106:snow 113:echo+ 120:arch 127:float 134:glint 141:crystal+ 148:drop+ 155:rise 161:chime+ 168:solo+ 176:answer+ 184:crystal 191:flight+ 198:bloom 206:glow 213:vanish
+
+The Drifters|White Christmas|154|ice|Bass and falsetto|142
+0:snow 7:low 13:low+ 19:solo 25:answer 31:low 37:float 43:choir 49:echo 55:drop 61:low+ 67:hold 69:high 75:flight 80:high+ 86:echo+ 92:choir+ 98:sway 104:lift 109:high 114:low 119:high+ 124:low+ 129:wind 134:choir 140:bloom 147:snow 152:vanish
+
+Leroy Anderson|Sleigh Ride|159|pine|Harness bells|160
+0:glint 5:ride 10:step 15:ride+ 20:hold 22:drop 27:skip 32:toss 37:chime 42:step+ 47:wind 50:parade 55:jump 60:hold 62:snow 68:glint+ 73:echo 79:ride 84:parade+ 89:skip+ 94:chime+ 99:toss+ 104:ride+ 110:spin 115:step 121:hold 123:flight 128:ride 134:lift 140:parade 145:burst 151:high 155:bow
+
+Bobby Helms|Jingle Bell Rock|128|holly|Jukebox|130
+0:keys 4:skip 9:rock 14:step 19:hold 21:drop 26:skip+ 31:swing 36:back 41:keys+ 46:jump 51:wind 54:rock+ 59:chime 64:spin 69:step+ 74:hush 76:solo 81:echo 86:lift 91:rock 96:skip 100:chime+ 104:toss 109:rock+ 114:jump 118:burst 124:bow
+
+Eagles|Please Come Home for Christmas|177|holly|Porch light|60
+0:drop 6:glow 12:solo 18:answer 24:sway 30:drop+ 36:rise 41:red 48:echo 55:glow 62:solo+ 68:lift 72:ribbon 79:answer+ 86:red+ 93:fall 100:hush 103:glint 108:high 114:echo+ 121:low 128:rise 135:red 142:ribbon 149:drop 156:firework 164:glow 171:vanish
+
+Gene Autry|Frosty the Snowman|113|ice|Snowman dance|132
+0:snow 5:stack 9:glint 13:jump 17:step 21:wind 25:crystal 30:skip 35:jump+ 40:hold 42:stack+ 47:crystal+ 52:fall 56:snow 61:glint 65:step+ 69:toss 73:ride 77:wind 81:jump 86:hold 88:crystal 93:flight 98:sparks 103:bloom 109:vanish

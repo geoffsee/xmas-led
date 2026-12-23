@@ -6,6 +6,7 @@ from collections import Counter
 from effects import render_effect
 from effects.duet import GESTURES
 from effects.helpers import smoothstep
+from effects.porch import SCENES
 from music.choreography import _compose
 from music.phrases import compose
 from music.scorepaint import paint_notes
@@ -70,6 +71,7 @@ def station_scene(arr, t, length, features, beat, locked):
         return label, level, motion, beat, None
     grid = perf["beats"]
     position = beat_at(grid, t)
+    entrance = beat_at(grid, section["start"])
     if perf["generated"]:
         level *= section.get("energy", 1)
         if section["role"] == "build":
@@ -80,7 +82,8 @@ def station_scene(arr, t, length, features, beat, locked):
         "section": section,
         "generated": perf["generated"],
         "broad": perf["broad"],
-        "local": position - beat_at(grid, section["start"]),
+        "local": position - entrance,
+        "span_beats": beat_at(grid, section["end"]) - entrance,
         "elapsed": t - section["start"],
     }
     return label, level, motion, beat if locked else position, direction
@@ -98,7 +101,11 @@ def render_port(plan, n, t, idx, solid, fx, notes, direction=None, rng=None):
             notes = []
         if direction["generated"]:
             clock = direction["elapsed"]
-        if mode in GESTURES:
+        if mode in SCENES:
+            # Fit one complete gesture to this cue, including tempo changes.
+            clock = 8 * direction["local"] / max(0.001, direction["span_beats"])
+            speed = 1
+        elif mode in GESTURES:
             clock = direction["local"]
             if direction["generated"]:
                 speed = 1
@@ -108,6 +115,6 @@ def render_port(plan, n, t, idx, solid, fx, notes, direction=None, rng=None):
                     # Fit the hold and release inside even a short radio edit.
                     clock = 8 * direction["elapsed"] / (section["end"] - section["start"])
     frame = render_effect(mode, n, clock, speed, voice, solid, fx=fx, rng=rng)
-    if notes and plan["effect_time"] is not None:
+    if mode not in SCENES and notes and plan["effect_time"] is not None:
         paint_notes(frame, notes, t, port_idx=idx)
     return frame

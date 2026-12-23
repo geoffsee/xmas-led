@@ -3,6 +3,7 @@
 import hashlib
 from bisect import bisect_right
 
+from effects import MODE_LABELS
 from music.midi import compact_title
 
 RED = "e41830"
@@ -121,4 +122,57 @@ def compose(info):
                 "speed": 0.55 if quiet else (min(1.5, 1 + chorus * 0.12) if bright else 0.85),
             }
         )
+    return porch_cues(info["artist"], info["title"], cues)
+
+
+def porch_cues(artist, title, cues):
+    """Arrange selected phrases as complete two-pole gestures, leaving rests intact."""
+    name = compact_title(title)
+    bells = "carolofthebells" in name
+    wintry = bells or any(s in name for s in ("snow", "winter", "lastchristmas", "silentnight"))
+    seed = hashlib.sha256((artist.casefold() + name).encode()).digest()[0]
+    quiet = any(s in name for s in ("silentnight", "oholynight", "christmastimeishere"))
+    if quiet:
+        verses = ("fireflies", "northernlights", "liquidtransfer", "musicbox")
+        hooks = ("northernlights", "dna")
+    elif bells:
+        verses = ("musicbox", "cradle", "dna", "inversion")
+        hooks = ("dna", "portal")
+    elif wintry or seed % 4 == 0:
+        verses = ("snowball", "inversion", "musicbox", "northernlights")
+        hooks = ("avalanche", "portal")
+    elif seed % 4 == 1:
+        verses = ("cradle", "dna", "musicbox", "liquidtransfer")
+        hooks = ("portal", "inversion")
+    else:
+        verses = ("fireflies", "liquidtransfer", "cradle", "musicbox")
+        hooks = ("barbershop", "crackers")
+    verse = 0 if bells else seed % len(verses)
+    chorus = 0
+    for i, cue in enumerate(cues):
+        role = cue["role"]
+        mode = None
+        if role == "verse" and (bells or verse % 3 != 2):
+            mode = verses[verse % len(verses)]
+        elif role == "chorus":
+            if chorus % 3 != 1:
+                mode = hooks[(chorus // 2) % 2]
+            chorus += 1
+        elif role == "build" and bells:
+            mode = "freeze"
+        elif role == "finale":
+            mode = "northernlights" if quiet else hooks[1]
+        if bells:
+            # A four-note call, rising energy, held breath and a white release.
+            if i in (1, 2, 3):
+                mode = ("musicbox", "cradle", "dna")[i - 1]
+            elif role == "finale":
+                mode = "grandfinale"
+            elif role == "outro":
+                mode = "tiplantern"
+        if role == "verse":
+            verse += 1
+        if mode and (not i or cues[i - 1]["left"] != mode):
+            cue.update(left=mode, right=mode, speed=1, motion="off", sweep="off")
+            cue["label"] = f"{role.title()} · {MODE_LABELS[mode]} {i + 1}"
     return cues

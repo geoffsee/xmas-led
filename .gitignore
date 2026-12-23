@@ -10,3 +10,4 @@ venv/
 pi/config.json
 config.json
 rotation.sqlite3*
+shows-before-*/
