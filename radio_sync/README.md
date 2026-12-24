@@ -210,3 +210,7 @@ accepted. No audio or device controls travel in the document. With
 Return 200 or 202 with the current document or an empty object. The remote
 operator controls device ownership, authentication, and request limits.
 Use the dashboard on a trusted network. Its controls can request captures.
+
+## Optional Raspberry Pi USB watchdog
+
+For a dedicated Pi 4 with a local RTL2838 receiver, see the [USB recovery guide](watchdog/README.md). Installation is separate and opt-in.

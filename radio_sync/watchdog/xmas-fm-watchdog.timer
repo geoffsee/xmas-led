@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Pi 4 FM USB receiver every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

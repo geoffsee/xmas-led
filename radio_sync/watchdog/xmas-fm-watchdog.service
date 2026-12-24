@@ -1,0 +1,12 @@
+[Unit]
+Description=Recover a stalled Pi 4 FM receiver
+After=local-fs.target
+ConditionPathExists=/etc/xmas-fm-watchdog.conf
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/xmas-fm-watchdog.conf
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/xmas-fm-watchdog.py
+TimeoutStartSec=6min
+NoNewPrivileges=yes
+PrivateTmp=yes
